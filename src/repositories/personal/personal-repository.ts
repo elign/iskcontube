@@ -187,9 +187,10 @@ export async function listPersonalPlaylists(
   const snap = await getAdminDb()
     .collection(PLAYLISTS_COLLECTION)
     .where("ownerUid", "==", uid)
-    .orderBy("createdAt", "desc")
     .get();
-  return snap.docs.map(mapPlaylistDoc);
+  return snap.docs
+    .map(mapPlaylistDoc)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function createPersonalPlaylist(

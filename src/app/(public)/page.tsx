@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, PlaySquare, Tv } from "lucide-react";
+import { ArrowRight, Sparkles, Tv } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,29 +14,29 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-10">
-      <section className="rounded-xl border bg-card p-6 sm:p-8">
-        <div className="max-w-2xl space-y-3">
-          <div className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground">
-            <PlaySquare className="h-3.5 w-3.5 text-primary" />
-            Curated Video Library
+      <section className="riso-card riso-grain relative overflow-hidden p-6 sm:p-10">
+        <div className="max-w-2xl space-y-4">
+          <div className="inline-flex items-center gap-2 rounded-none border border-primary bg-secondary px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-secondary-foreground">
+            <Sparkles className="h-3.5 w-3.5" />
+            00 &middot; Curated Spiritual Library
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            Distraction-free videos from approved channels only.
+          <h1 className="font-heading text-4xl font-extrabold leading-[0.98] tracking-[-0.035em] sm:text-5xl">
+            Peaceful, distraction-free spiritual wisdom.
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Every video on IskconTube comes strictly from channels explicitly
-            approved by the administrator—with zero algorithmic recommendations
-            or unrelated feeds.
+          <p className="max-w-[62ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
+            Watch kirtans, Bhagavad-gita &amp; Srimad-Bhagavatam classes, and
+            devotional talks from approved channels only—free from algorithmic
+            clutter.
           </p>
         </div>
 
         {categories.length > 0 && (
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="mt-6 flex flex-wrap gap-2">
             {categories.map((cat) => (
               <Link key={cat.id} href={`/categories/${cat.slug}`}>
                 <Badge
                   variant="secondary"
-                  className="cursor-pointer px-3 py-1 hover:bg-primary hover:text-primary-foreground transition-colors"
+                  className="cursor-pointer rounded-none border border-primary/50 bg-secondary px-3 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-secondary-foreground transition-all duration-120 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-accent hover:text-accent-foreground hover:shadow-[2px_2px_0_rgba(255,72,160,0.85)]"
                 >
                   {cat.name}
                 </Badge>

@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, PlaySquare, Search } from "lucide-react";
+import { Menu, Search, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -41,17 +41,19 @@ export function PublicNavbar() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 border-b-2 border-primary bg-background">
+      <div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between gap-4 px-6">
         <div className="flex items-center gap-6">
           <Link
             href="/"
-            className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground"
+            className="flex items-center gap-2.5 font-heading font-extrabold tracking-tight text-foreground group"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <PlaySquare className="h-4 w-4" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-[2px] border-2 border-primary bg-secondary text-primary shadow-[2px_2px_0_rgba(255,72,160,0.85)] transition-transform duration-150 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5">
+              <Sun className="h-4 w-4" />
             </span>
-            <span className="text-lg">IskconTube</span>
+            <span className="font-heading text-xl font-extrabold tracking-tight">
+              IskconTube
+            </span>
           </Link>
 
           <nav
@@ -68,11 +70,12 @@ export function PublicNavbar() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                    "border-b-2 px-2.5 py-1.5 font-mono text-xs font-medium uppercase tracking-[0.06em] transition-colors",
                     isActive
-                      ? "bg-muted text-foreground"
-                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                      ? "border-primary text-foreground"
+                      : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"
                   )}
                 >
                   {item.label}
@@ -116,8 +119,8 @@ export function PublicNavbar() {
             </SheetTrigger>
             <SheetContent side="right" className="w-72">
               <SheetHeader>
-                <SheetTitle className="flex items-center gap-2">
-                  <PlaySquare className="h-4 w-4 text-primary" />
+                <SheetTitle className="flex items-center gap-2 font-heading">
+                  <Sun className="h-4 w-4 text-primary" />
                   IskconTube
                 </SheetTitle>
               </SheetHeader>

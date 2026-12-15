@@ -9,15 +9,17 @@ export default function PublicLayout({
   return (
     <div className="flex min-h-screen flex-col">
       <PublicNavbar />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-[1100px] flex-1 px-6 py-10">
         {children}
       </main>
-      <footer className="border-t py-6 text-center text-xs text-muted-foreground">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6 lg:px-8">
-          <p>IskconTube — Curated, distraction-free video library.</p>
+      <footer className="border-t-2 border-primary bg-card py-6 text-center text-xs text-muted-foreground">
+        <div className="mx-auto flex max-w-[1100px] flex-col items-center justify-between gap-2 px-6 sm:flex-row">
+          <p className="font-mono uppercase tracking-[0.06em]">
+            IskconTube &mdash; Curated Spiritual Video Library
+          </p>
           <Link
             href="/admin/login"
-            className="hover:text-foreground transition-colors"
+            className="font-mono uppercase tracking-[0.06em] hover:text-foreground transition-colors"
           >
             Admin
           </Link>
