@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePublicLibrary } from "@/lib/cache/revalidate-public";
 import { getCronSecret } from "@/lib/config/server-env";
 import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { syncAllActiveChannels } from "@/services/sync-service";
@@ -36,6 +37,7 @@ async function handleCronSync(request: NextRequest) {
   }
 
   const summary = await syncAllActiveChannels({ trigger: "cron" });
+  revalidatePublicLibrary();
   return NextResponse.json({ ok: true, summary });
 }
 

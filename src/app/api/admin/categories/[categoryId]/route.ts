@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth/admin-guard";
+import { revalidatePublicLibrary } from "@/lib/cache/revalidate-public";
 import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import {
   assignCategoryChannelsSchema,
@@ -47,6 +48,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
 
     await assignCategoryChannels(categoryId, parsedAssign.data.channelIds);
+    revalidatePublicLibrary();
     return NextResponse.json({ assigned: true });
   }
 
@@ -66,6 +68,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     );
   }
 
+  revalidatePublicLibrary();
   return NextResponse.json({ category: updated });
 }
 
@@ -89,5 +92,6 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     );
   }
 
+  revalidatePublicLibrary();
   return NextResponse.json({ deleted: true, categoryId });
 }

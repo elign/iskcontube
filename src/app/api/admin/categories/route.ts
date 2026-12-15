@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth/admin-guard";
+import { revalidatePublicLibrary } from "@/lib/cache/revalidate-public";
 import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import {
   createCategorySchema,
@@ -46,6 +47,7 @@ export async function POST(request: NextRequest) {
   }
 
   const category = await createCategory(parsed.data);
+  revalidatePublicLibrary();
   return NextResponse.json({ category }, { status: 201 });
 }
 
@@ -76,5 +78,6 @@ export async function PUT(request: NextRequest) {
   }
 
   await reorderCategories(parsed.data.orderedIds);
+  revalidatePublicLibrary();
   return NextResponse.json({ reordered: true });
 }

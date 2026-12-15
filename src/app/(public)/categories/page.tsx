@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/card";
 import { getPublicCategoriesWithCounts } from "@/services/public-library-service";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export default async function CategoriesPage() {
   const categories = await getPublicCategoriesWithCounts();
@@ -30,9 +30,9 @@ export default async function CategoriesPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {categories.map((cat) => (
             <Link key={cat.id} href={`/categories/${cat.slug}`}>
-              <Card className="h-full hover:border-primary/50 transition-colors">
+              <Card className="riso-card-interactive h-full">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-base">
+                  <CardTitle className="flex items-center gap-2 font-heading text-lg">
                     <FolderTree className="h-4 w-4 text-primary" />
                     {cat.name}
                   </CardTitle>

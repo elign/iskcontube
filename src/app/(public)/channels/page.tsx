@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getPublicCategories } from "@/services/category-service";
 import { getPublicChannels } from "@/services/channel-service";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export default async function ChannelsPage() {
   const [channels, categories] = await Promise.all([
@@ -38,7 +38,7 @@ export default async function ChannelsPage() {
               key={channel.youtubeChannelId}
               href={`/channels/${channel.youtubeChannelId}`}
             >
-              <Card className="h-full hover:border-primary/50 transition-colors">
+              <Card className="riso-card-interactive h-full">
                 <CardHeader className="flex flex-row items-center gap-3 space-y-0">
                   {channel.thumbnailUrl ? (
                     <Image
@@ -46,18 +46,18 @@ export default async function ChannelsPage() {
                       alt={channel.name}
                       width={48}
                       height={48}
-                      className="h-12 w-12 rounded-full object-cover border shrink-0"
+                      className="h-12 w-12 rounded-full object-cover border-2 border-primary shrink-0"
                     />
                   ) : (
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted border">
-                      <Tv className="h-5 w-5 text-muted-foreground" />
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-secondary border-2 border-primary">
+                      <Tv className="h-5 w-5 text-primary" />
                     </div>
                   )}
                   <div className="min-w-0">
-                    <CardTitle className="truncate text-base">
+                    <CardTitle className="truncate font-heading text-base">
                       {channel.name}
                     </CardTitle>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
                       {channel.videoCountIndexed} videos
                     </p>
                   </div>

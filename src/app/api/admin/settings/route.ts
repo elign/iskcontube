@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdminApi } from "@/lib/auth/admin-guard";
+import { revalidatePublicLibrary } from "@/lib/cache/revalidate-public";
 import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import {
   getLibrarySettings,
@@ -47,5 +48,6 @@ export async function PATCH(request: NextRequest) {
   }
 
   const settings = await updateLibrarySettings(parsed.data);
+  revalidatePublicLibrary();
   return NextResponse.json({ settings });
 }

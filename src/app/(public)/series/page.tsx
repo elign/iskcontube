@@ -3,7 +3,7 @@ import { Layers } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { listPublishedSeries } from "@/repositories/series/series-repository";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export default async function PublicSeriesPage() {
   const seriesList = await listPublishedSeries();

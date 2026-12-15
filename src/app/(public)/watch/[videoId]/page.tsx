@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { AdminWatchActions } from "@/components/player/admin-watch-actions";
 import { ShareVideoButton } from "@/components/player/share-video-button";
+import { VideoDescription } from "@/components/player/video-description";
 import { WatchExperience } from "@/components/player/watch-experience";
 import { Button } from "@/components/ui/button";
 import { getAdminSession } from "@/lib/auth/admin-guard";
@@ -265,9 +266,7 @@ export default async function WatchPage({
       )}
 
       {video.description && (
-        <div className="riso-card p-4 text-sm text-foreground whitespace-pre-line leading-relaxed">
-          {video.description}
-        </div>
+        <VideoDescription description={video.description} />
       )}
     </div>
   );

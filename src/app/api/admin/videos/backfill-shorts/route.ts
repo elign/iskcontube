@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth/admin-guard";
+import { revalidatePublicLibrary } from "@/lib/cache/revalidate-public";
 import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { backfillShortsClassification } from "@/repositories/videos/video-repository";
 
@@ -15,5 +16,6 @@ export async function POST() {
   }
 
   const result = await backfillShortsClassification();
+  revalidatePublicLibrary();
   return NextResponse.json({ ok: true, ...result });
 }

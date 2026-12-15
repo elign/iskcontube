@@ -10,9 +10,9 @@ import {
   Layers,
   LayoutDashboard,
   LogOut,
-  PlaySquare,
   RefreshCw,
   Settings,
+  Sun,
   Tv,
   Video,
 } from "lucide-react";
@@ -54,14 +54,14 @@ export function AdminSidebar({ email }: { email: string | null }) {
   }
 
   return (
-    <aside className="flex w-full flex-col border-b bg-card md:w-64 md:border-r md:border-b-0">
-      <div className="flex h-16 items-center justify-between border-b px-4">
+    <aside className="flex w-full flex-col border-b-2 border-primary bg-card md:w-64 md:border-r-2 md:border-b-0">
+      <div className="flex h-14 items-center justify-between border-b-2 border-primary px-4">
         <Link
           href="/admin/dashboard"
-          className="flex items-center gap-2 font-semibold"
+          className="flex items-center gap-2 font-heading font-extrabold"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <PlaySquare className="h-4 w-4" />
+          <span className="flex h-7 w-7 items-center justify-center rounded-[2px] border-2 border-primary bg-secondary text-primary shadow-[2px_2px_0_rgba(255,72,160,0.85)]">
+            <Sun className="h-4 w-4" />
           </span>
           <span>IskconTube Admin</span>
         </Link>

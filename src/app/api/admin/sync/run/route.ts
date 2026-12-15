@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdminApi } from "@/lib/auth/admin-guard";
+import { revalidatePublicLibrary } from "@/lib/cache/revalidate-public";
 import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import {
   syncAllActiveChannels,
@@ -46,10 +47,12 @@ export async function POST(request: NextRequest) {
         parsed.data.channelId,
         "manual"
       );
+      revalidatePublicLibrary();
       return NextResponse.json({ ok: true, result });
     }
 
     const summary = await syncAllActiveChannels({ trigger: "manual" });
+    revalidatePublicLibrary();
     return NextResponse.json({ ok: true, summary });
   } catch (err) {
     const message =

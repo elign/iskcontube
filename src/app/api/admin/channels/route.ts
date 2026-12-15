@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth/admin-guard";
+import { revalidatePublicLibrary } from "@/lib/cache/revalidate-public";
 import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { approveChannelSchema } from "@/lib/validation/channel";
 import {
@@ -44,6 +45,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const channel = await approveChannel(parsed.data);
+    revalidatePublicLibrary();
     return NextResponse.json({ channel }, { status: 201 });
   } catch (err) {
     if (err instanceof DuplicateChannelError) {

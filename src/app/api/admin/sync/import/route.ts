@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdminApi } from "@/lib/auth/admin-guard";
+import { revalidatePublicLibrary } from "@/lib/cache/revalidate-public";
 import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { YouTubeApiError } from "@/lib/youtube/quota";
 import { runHistoricalImportStep } from "@/services/import-service";
@@ -41,6 +42,7 @@ export async function POST(request: NextRequest) {
       channelId: parsed.data.channelId,
       jobId: parsed.data.jobId,
     });
+    revalidatePublicLibrary();
     return NextResponse.json(result);
   } catch (err) {
     if (err instanceof YouTubeApiError) {

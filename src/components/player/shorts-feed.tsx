@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Loader2, Play, Tv } from "lucide-react";
+import { ArrowDown, ArrowUp, Loader2, Play, Repeat, SkipForward, Tv } from "lucide-react";
 import { ShareVideoButton } from "@/components/player/share-video-button";
 import { YouTubePlayer } from "@/components/player/youtube-player";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +23,9 @@ export function ShortsFeed({ initialVideos, initialCursor }: ShortsFeedProps) {
   );
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [loadingMore, setLoadingMore] = React.useState(false);
+  const [endBehavior, setEndBehavior] = React.useState<
+    "loop" | "auto-next" | "stop"
+  >("auto-next");
 
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const slideRefs = React.useRef<Array<HTMLDivElement | null>>([]);
@@ -148,6 +151,13 @@ export function ShortsFeed({ initialVideos, initialCursor }: ShortsFeedProps) {
                         thumbnailUrl={video.thumbnailUrl}
                         embeddable={video.embeddable}
                         autoplay
+                        loop={endBehavior === "loop"}
+                        onEnded={
+                          endBehavior === "auto-next" &&
+                          idx < videos.length - 1
+                            ? () => scrollToIndex(idx + 1)
+                            : undefined
+                        }
                       />
                     </div>
                   ) : (
@@ -235,6 +245,33 @@ export function ShortsFeed({ initialVideos, initialCursor }: ShortsFeedProps) {
           onClick={() => scrollToIndex(activeIndex + 1)}
         >
           <ArrowDown className="h-4 w-4" />
+        </Button>
+        <Button
+          variant={endBehavior !== "stop" ? "default" : "outline"}
+          size="icon"
+          title={
+            endBehavior === "auto-next"
+              ? "Auto-Next On (click to Loop)"
+              : endBehavior === "loop"
+                ? "Loop On (click to Stop at end)"
+                : "Stop at end (click for Auto-Next)"
+          }
+          aria-label="Toggle Shorts playback mode"
+          onClick={() =>
+            setEndBehavior((prev) =>
+              prev === "auto-next"
+                ? "loop"
+                : prev === "loop"
+                  ? "stop"
+                  : "auto-next"
+            )
+          }
+        >
+          {endBehavior === "loop" ? (
+            <Repeat className="h-4 w-4" />
+          ) : (
+            <SkipForward className="h-4 w-4" />
+          )}
         </Button>
       </div>
     </div>

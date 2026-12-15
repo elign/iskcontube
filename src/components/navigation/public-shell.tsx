@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Clock,
   Flame,
@@ -37,22 +37,74 @@ const SIDEBAR_ITEMS = [
   { label: "Channels", href: "/channels", icon: Tv },
 ] as const;
 
-export function PublicShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+function HeaderSearchBox() {
   const router = useRouter();
-  const [query, setQuery] = React.useState("");
-  const [expanded, setExpanded] = React.useState(false);
-  const [mobileOpen, setMobileOpen] = React.useState(false);
+  const searchParams = useSearchParams();
+  const urlQuery = searchParams.get("q") ?? "";
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
+
+  React.useEffect(() => {
+    function handleSlashShortcut(e: KeyboardEvent) {
+      if (
+        e.key !== "/" ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+      e.preventDefault();
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+    window.addEventListener("keydown", handleSlashShortcut);
+    return () => window.removeEventListener("keydown", handleSlashShortcut);
+  }, []);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const trimmed = query.trim();
+    const trimmed = (inputRef.current?.value ?? "").trim();
     if (trimmed) {
       router.push(`/search?q=${encodeURIComponent(trimmed)}`);
     } else {
       router.push("/search");
     }
   }
+
+  return (
+    <form
+      onSubmit={handleSearchSubmit}
+      role="search"
+      className="flex flex-1 max-w-xl items-center"
+    >
+      <Input
+        key={urlQuery}
+        ref={inputRef}
+        type="search"
+        defaultValue={urlQuery}
+        placeholder="Search approved videos... (press /)"
+        aria-label="Search approved videos"
+        className="h-9 rounded-r-none border-2 border-primary bg-card text-sm focus-visible:ring-0"
+      />
+      <Button
+        type="submit"
+        variant="secondary"
+        aria-label="Search"
+        className="h-9 rounded-l-none border-2 border-l-0 border-primary px-3.5"
+      >
+        <Search className="h-4 w-4" />
+      </Button>
+    </form>
+  );
+}
+
+export function PublicShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [expanded, setExpanded] = React.useState(false);
+  const [mobileOpen, setMobileOpen] = React.useState(false);
 
   function handleMenuClick() {
     if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -91,28 +143,13 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
 
-        <form
-          onSubmit={handleSearchSubmit}
-          role="search"
-          className="flex flex-1 max-w-xl items-center"
+        <React.Suspense
+          fallback={
+            <div className="h-9 flex-1 max-w-xl rounded-[2px] border-2 border-primary bg-card" />
+          }
         >
-          <Input
-            type="search"
-            placeholder="Search approved videos..."
-            aria-label="Search approved videos"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="h-9 rounded-r-none border-2 border-primary bg-card text-sm focus-visible:ring-0"
-          />
-          <Button
-            type="submit"
-            variant="secondary"
-            aria-label="Search"
-            className="h-9 rounded-l-none border-2 border-l-0 border-primary px-3.5"
-          >
-            <Search className="h-4 w-4" />
-          </Button>
-        </form>
+          <HeaderSearchBox />
+        </React.Suspense>
 
         <div className="flex items-center gap-1 shrink-0">
           <ThemeToggle />

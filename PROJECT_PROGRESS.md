@@ -1,34 +1,30 @@
 # IskconTube — Project Progress
 
 ## Current Phase
-- **All Phases (0–9) + YouTube UX, Shorts (<2m), Series Queues & Admin Polish** — **COMPLETED**
-- **Project Status**: Complete, verified, and production-ready.
+- **Launch Readiness Hardening** — **COMPLETED**
+- **Project Status**: Production-ready, zero-cost, security-hardened, and verified.
 
 ---
 
-## Summary of Implemented Capabilities
-1. **Strict Content Control & Security**:
-   - Single-admin Firebase Auth (`__session` cookie + `ADMIN_UIDS`/`ADMIN_EMAILS`/`admins/{uid}`), server-only Firebase Admin SDK, `firestore.rules` (client writes disabled, private collections locked, public reads strictly gated), and `CRON_SECRET`-protected sync endpoints.
-2. **Channel Management & Historical Import**:
-   - YouTube channel URL parser (`@handle`, `/channel/`, `/c/`, `/user/`), preview, duplicate prevention, enable/disable with batched video propagation, category checkboxes, and resumable paginated `uploads` playlist import (`syncJobs`).
-3. **Zero-Cost Automatic Synchronization**:
-   - Incremental new-upload detection, deleted/private video handling, manual sync triggers, auto-resumption of quota-paused imports in cron, daily `vercel.json` cron + 6-hour `.github/workflows/sync.yml`, and optional `< 65s` auto-hide Shorts filter.
-4. **Shorts (< 2m) & YouTube-Style UX**:
-   - Automatic `isShort` classification (`< 120s`) + one-click backfill in `/admin/videos`.
-   - YouTube-style top search header + collapsible left icon sidebar (`PublicShell`) + mobile bottom bar.
-   - Homepage rhythm: Category chips → Long-form Videos → Middle 9:16 Shorts Shelf → More Long-form Videos → Series & Channels.
-   - Dedicated vertical snap-scroll `/shorts` player with lazy single-player mounting and keyboard navigation.
-   - Channel detail `Videos` / `Shorts` tabs and Search `All` / `Videos` / `Shorts` tabs.
-5. **Watch Experience, Series & Admin Tools**:
-   - Two-column `/watch/[videoId]` layout with **Theater Mode**, **Loop** (kirtan/japa), **Auto-Next** (library/series queue only), **Series episode queue** (`?series=slug`), `?t=` start-time sharing, OpenGraph previews, and local `Continue Watching`.
-   - Admin tools: One-click **Pin Featured** and format filter in `/admin/videos`; interactive video search picker in `/admin/series`; Watch Later / Favorites / Personal Playlists / Viewing History in `/admin/personal`.
-6. **Branding & SEO**:
-   - Risograph Press design system (`Bricolage Grotesque`, `Source Serif 4`, `DM Mono`, `#f4eddc` / `#1d3aa8` / `#ffb7d9`), custom `icon.svg`, `not-found.tsx`, `robots.ts`, `sitemap.ts`, and `/feed.xml`.
+## Launch-Ready Highlights
+- **Free-Tier Caching & Instant Admin Revalidation**:
+  - `unstable_cache` (`public-library` tag, 120s TTL) + `revalidate = 120` on `/channels`, `/categories`, and `/series` to protect Firebase Spark's 50k daily read quota.
+  - `revalidatePublicLibrary()` invoked on all admin channel, category, video, series, settings, and sync mutations for immediate public reflection.
+- **Security & Compliance**:
+  - HTTP security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`) in `next.config.ts`.
+  - Server-only admin authorization, locked `firestore.rules`, and full YouTube API Services / IFrame Player compliance.
+- **UX & Features**:
+  - YouTube-style shell (`PublicShell` with centered search + `/` shortcut + `?q=` sync, collapsible left icon rail, mobile bottom bar).
+  - Homepage layout: Category chips → Long-form Videos → Middle 9:16 Shorts Shelf → More Long-form Videos → Series & Channels.
+  - Dedicated `/shorts` vertical player with autoplay, Loop / Auto-Next / Stop toggle, and keyboard navigation.
+  - Two-column `/watch/[videoId]` with Theater Mode, Loop, Auto-Next, Series queue, and collapsible description with clickable timestamp seeking.
+  - Search token regeneration when channel categories/names are edited.
 
 ---
 
-## Final Verification Results
+## Verification Results
 - `npm run typecheck`: **Passed** (0 errors).
 - `npm run lint`: **Passed** (0 errors).
 - `npm test`: **Passed** (9 test files, 32/32 tests passed).
-- `npm run build`: **Passed** (44 routes compiled cleanly).
+- `npm run build`: **Passed** (44 routes compiled cleanly, `/`, `/categories`, `/channels`, `/series` cached with ISR).
+- Runtime header check: Verified `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy`.

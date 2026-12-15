@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdminApi } from "@/lib/auth/admin-guard";
+import { revalidatePublicLibrary } from "@/lib/cache/revalidate-public";
 import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import {
   deleteSeriesRecord,
@@ -48,6 +49,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: "Series not found." }, { status: 404 });
   }
 
+  revalidatePublicLibrary();
   return NextResponse.json({ series: updated });
 }
 
@@ -68,5 +70,6 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: "Series not found." }, { status: 404 });
   }
 
+  revalidatePublicLibrary();
   return NextResponse.json({ deleted: true, seriesId });
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { withPublicCache } from "@/lib/cache/revalidate-public";
 import {
   getCategoryBySlug,
   listActiveCategories,
@@ -25,59 +26,65 @@ import type { Channel } from "@/types/channel";
 import type { PublicSeries } from "@/types/series";
 import type { Video } from "@/types/video";
 
-export async function getPublicChannelThumbnails(): Promise<
-  Record<string, string>
-> {
-  const channels = await listActiveChannels();
-  const map: Record<string, string> = {};
-  for (const ch of channels) {
-    if (ch.thumbnailUrl) {
-      map[ch.youtubeChannelId] = ch.thumbnailUrl;
+export const getPublicChannelThumbnails = withPublicCache(
+  ["public-channel-thumbnails"],
+  async (): Promise<Record<string, string>> => {
+    const channels = await listActiveChannels();
+    const map: Record<string, string> = {};
+    for (const ch of channels) {
+      if (ch.thumbnailUrl) {
+        map[ch.youtubeChannelId] = ch.thumbnailUrl;
+      }
     }
-  }
-  return map;
-}
+    return map;
+  },
+  120
+);
 
-export async function getHomepageData(): Promise<{
-  latestVideos: Video[];
-  shorts: Video[];
-  categories: Category[];
-  channels: Channel[];
-  channelThumbnails: Record<string, string>;
-  featuredVideo: Video | null;
-  series: PublicSeries[];
-}> {
-  const [videosRes, shortsRes, categories, channels, settings, seriesList] =
-    await Promise.all([
-      listPublicVideos({ format: "normal", limit: 20 }),
-      listPublicVideos({ format: "shorts", limit: 6 }),
-      listActiveCategories(),
-      listActiveChannels(),
-      getLibrarySettings(),
-      listPublishedSeries(),
-    ]);
+export const getHomepageData = withPublicCache(
+  ["public-homepage-data"],
+  async (): Promise<{
+    latestVideos: Video[];
+    shorts: Video[];
+    categories: Category[];
+    channels: Channel[];
+    channelThumbnails: Record<string, string>;
+    featuredVideo: Video | null;
+    series: PublicSeries[];
+  }> => {
+    const [videosRes, shortsRes, categories, channels, settings, seriesList] =
+      await Promise.all([
+        listPublicVideos({ format: "normal", limit: 20 }),
+        listPublicVideos({ format: "shorts", limit: 6 }),
+        listActiveCategories(),
+        listActiveChannels(),
+        getLibrarySettings(),
+        listPublishedSeries(),
+      ]);
 
-  const featuredVideo = settings.featuredVideoId
-    ? await getPublicVideoById(settings.featuredVideoId)
-    : null;
+    const featuredVideo = settings.featuredVideoId
+      ? await getPublicVideoById(settings.featuredVideoId)
+      : null;
 
-  const channelThumbnails: Record<string, string> = {};
-  for (const ch of channels) {
-    if (ch.thumbnailUrl) {
-      channelThumbnails[ch.youtubeChannelId] = ch.thumbnailUrl;
+    const channelThumbnails: Record<string, string> = {};
+    for (const ch of channels) {
+      if (ch.thumbnailUrl) {
+        channelThumbnails[ch.youtubeChannelId] = ch.thumbnailUrl;
+      }
     }
-  }
 
-  return {
-    latestVideos: videosRes.videos,
-    shorts: shortsRes.videos,
-    categories,
-    channels: channels.slice(0, 8),
-    channelThumbnails,
-    featuredVideo,
-    series: seriesList.slice(0, 3),
-  };
-}
+    return {
+      latestVideos: videosRes.videos,
+      shorts: shortsRes.videos,
+      categories,
+      channels: channels.slice(0, 8),
+      channelThumbnails,
+      featuredVideo,
+      series: seriesList.slice(0, 3),
+    };
+  },
+  120
+);
 
 export async function getPublicLatestVideos(
   options: PublicVideoQueryOptions
@@ -101,9 +108,13 @@ export async function getPublicLatestVideos(
   };
 }
 
-export async function getPublicCategoriesWithCounts(): Promise<Category[]> {
-  return listActiveCategories();
-}
+export const getPublicCategoriesWithCounts = withPublicCache(
+  ["public-categories-list"],
+  async (): Promise<Category[]> => {
+    return listActiveCategories();
+  },
+  120
+);
 
 export async function getPublicCategoryDetail(
   slug: string,

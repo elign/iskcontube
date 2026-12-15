@@ -6,6 +6,7 @@ import {
   Timestamp,
 } from "firebase-admin/firestore";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
+import { buildSearchTokens } from "@/lib/utils/search-tokens";
 import type { ApproveChannelInput, UpdateChannelInput } from "@/lib/validation/channel";
 import type { Channel, ChannelImportStatus } from "@/types/channel";
 
@@ -50,7 +51,9 @@ function mapChannelDoc(doc: QueryDocumentSnapshot<DocumentData>): Channel {
 
 async function batchUpdateChannelVideos(
   youtubeChannelId: string,
-  fields: Record<string, unknown>
+  fieldsOrBuilder:
+    | Record<string, unknown>
+    | ((doc: QueryDocumentSnapshot<DocumentData>) => Record<string, unknown>)
 ): Promise<void> {
   const db = getAdminDb();
   let lastDoc: QueryDocumentSnapshot<DocumentData> | undefined;
@@ -70,6 +73,10 @@ async function batchUpdateChannelVideos(
 
     const batch = db.batch();
     for (const doc of snap.docs) {
+      const fields =
+        typeof fieldsOrBuilder === "function"
+          ? fieldsOrBuilder(doc)
+          : fieldsOrBuilder;
       batch.update(doc.ref, {
         ...fields,
         updatedAt: FieldValue.serverTimestamp(),
@@ -182,9 +189,29 @@ export async function updateChannelRecord(
     updatedAt: FieldValue.serverTimestamp(),
   });
 
-  await batchUpdateChannelVideos(youtubeChannelId, {
-    channelName: input.name,
-    categoryIds: input.categoryIds,
+  // Resolve category names so searchTokens stay accurate when categories change
+  let categoryNames: string[] = [];
+  if (input.categoryIds.length > 0) {
+    const catRefs = input.categoryIds.map((id) =>
+      db.collection("categories").doc(id)
+    );
+    const catSnaps = await db.getAll(...catRefs);
+    categoryNames = catSnaps
+      .map((s) => s.data()?.name)
+      .filter((n): n is string => typeof n === "string");
+  }
+
+  await batchUpdateChannelVideos(youtubeChannelId, (doc) => {
+    const title = typeof doc.data().title === "string" ? doc.data().title : "";
+    return {
+      channelName: input.name,
+      categoryIds: input.categoryIds,
+      searchTokens: buildSearchTokens({
+        title,
+        channelName: input.name,
+        categoryNames,
+      }),
+    };
   });
 
   const updated = await docRef.get();

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth/admin-guard";
+import { revalidatePublicLibrary } from "@/lib/cache/revalidate-public";
 import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { moderateVideoSchema } from "@/lib/validation/category-and-video";
 import { moderateVideo } from "@/services/moderation-service";
@@ -38,5 +39,6 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: "Video not found." }, { status: 404 });
   }
 
+  revalidatePublicLibrary();
   return NextResponse.json({ video: updated });
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth/admin-guard";
+import { revalidatePublicLibrary } from "@/lib/cache/revalidate-public";
 import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import {
   toggleChannelSchema,
@@ -54,6 +55,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         { status: 404 }
       );
     }
+    revalidatePublicLibrary();
     return NextResponse.json({ channel: updated });
   }
 
@@ -70,6 +72,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   if (!updated) {
     return NextResponse.json({ error: "Channel not found." }, { status: 404 });
   }
+  revalidatePublicLibrary();
   return NextResponse.json({ channel: updated });
 }
 
@@ -90,5 +93,6 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: "Channel not found." }, { status: 404 });
   }
 
+  revalidatePublicLibrary();
   return NextResponse.json({ deleted: true, channelId });
 }

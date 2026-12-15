@@ -180,8 +180,22 @@ export function YouTubePlayer({
       });
     });
 
+    function handleSeekEvent(e: Event) {
+      const detail = (e as CustomEvent<{ seconds?: number }>).detail;
+      if (typeof detail?.seconds === "number" && playerRef.current) {
+        try {
+          playerRef.current.seekTo(detail.seconds, true);
+          playerRef.current.playVideo();
+        } catch {
+          // Player may not be ready yet
+        }
+      }
+    }
+    window.addEventListener("iskcontube-seek", handleSeekEvent);
+
     return () => {
       cancelled = true;
+      window.removeEventListener("iskcontube-seek", handleSeekEvent);
       if (playerRef.current) {
         try {
           playerRef.current.destroy();
