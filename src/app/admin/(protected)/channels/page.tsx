@@ -1,10 +1,14 @@
 import { ChannelManager } from "@/components/admin/channel-manager";
+import { getAdminCategories } from "@/services/category-service";
 import { getAdminChannels } from "@/services/channel-service";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminChannelsPage() {
-  const channels = await getAdminChannels();
+  const [channels, categories] = await Promise.all([
+    getAdminChannels(),
+    getAdminCategories(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -16,7 +20,7 @@ export default async function AdminChannelsPage() {
         </p>
       </div>
 
-      <ChannelManager initialChannels={channels} />
+      <ChannelManager initialChannels={channels} categories={categories} />
     </div>
   );
 }

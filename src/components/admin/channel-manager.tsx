@@ -36,13 +36,18 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { Category } from "@/types/category";
 import type { Channel, ChannelPreview } from "@/types/channel";
 
 interface ChannelManagerProps {
   initialChannels: Channel[];
+  categories: Category[];
 }
 
-export function ChannelManager({ initialChannels }: ChannelManagerProps) {
+export function ChannelManager({
+  initialChannels,
+  categories,
+}: ChannelManagerProps) {
   const [channels, setChannels] = React.useState<Channel[]>(initialChannels);
   const [urlInput, setUrlInput] = React.useState("");
   const [preview, setPreview] = React.useState<ChannelPreview | null>(null);
@@ -56,7 +61,7 @@ export function ChannelManager({ initialChannels }: ChannelManagerProps) {
   );
   const [editName, setEditName] = React.useState("");
   const [editDescription, setEditDescription] = React.useState("");
-  const [editCategoryIds, setEditCategoryIds] = React.useState("");
+  const [editCategoryIds, setEditCategoryIds] = React.useState<string[]>([]);
   const [editSaving, setEditSaving] = React.useState(false);
 
   const [deletingChannel, setDeletingChannel] = React.useState<Channel | null>(
@@ -137,7 +142,7 @@ export function ChannelManager({ initialChannels }: ChannelManagerProps) {
     setEditingChannel(channel);
     setEditName(channel.name);
     setEditDescription(channel.description);
-    setEditCategoryIds(channel.categoryIds.join(", "));
+    setEditCategoryIds(channel.categoryIds);
   }
 
   async function handleSaveEdit(e: React.FormEvent) {
@@ -145,11 +150,6 @@ export function ChannelManager({ initialChannels }: ChannelManagerProps) {
     if (!editingChannel) return;
     setEditSaving(true);
     setError(null);
-
-    const parsedCategories = editCategoryIds
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
 
     try {
       const res = await fetch(
@@ -160,7 +160,7 @@ export function ChannelManager({ initialChannels }: ChannelManagerProps) {
           body: JSON.stringify({
             name: editName,
             description: editDescription,
-            categoryIds: parsedCategories,
+            categoryIds: editCategoryIds,
           }),
         }
       );
@@ -632,15 +632,37 @@ export function ChannelManager({ initialChannels }: ChannelManagerProps) {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-categories">
-                Category IDs (comma-separated)
-              </Label>
-              <Input
-                id="edit-categories"
-                value={editCategoryIds}
-                onChange={(e) => setEditCategoryIds(e.target.value)}
-                placeholder="spirituality, education"
-              />
+              <Label>Categories</Label>
+              {categories.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No categories created yet. Add them in Admin &rarr; Categories.
+                </p>
+              ) : (
+                <div className="grid max-h-40 gap-2 overflow-y-auto rounded-[2px] border border-border p-2.5 sm:grid-cols-2">
+                  {categories.map((cat) => {
+                    const checked = editCategoryIds.includes(cat.id);
+                    return (
+                      <label
+                        key={cat.id}
+                        className="flex items-center gap-2 text-xs cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setEditCategoryIds((prev) =>
+                              checked
+                                ? prev.filter((id) => id !== cat.id)
+                                : [...prev, cat.id]
+                            )
+                          }
+                        />
+                        <span>{cat.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
             </div>
             <DialogFooter>
               <Button

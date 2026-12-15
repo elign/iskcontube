@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { CursorPagination } from "@/components/videos/cursor-pagination";
 import { VideoGrid } from "@/components/videos/video-grid";
-import { getPublicCategoryDetail } from "@/services/public-library-service";
+import { getPublicCategoryDetail, getPublicChannelThumbnails } from "@/services/public-library-service";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,10 @@ export default async function CategoryDetailPage({
   const { slug } = await params;
   const { cursor } = await searchParams;
 
-  const detail = await getPublicCategoryDetail(slug, cursor);
+  const [detail, channelThumbnails] = await Promise.all([
+    getPublicCategoryDetail(slug, cursor),
+    getPublicChannelThumbnails(),
+  ]);
   if (!detail) {
     notFound();
   }
@@ -57,6 +60,7 @@ export default async function CategoryDetailPage({
 
       <VideoGrid
         videos={detail.videos}
+        channelThumbnails={channelThumbnails}
         emptyMessage="No videos available in this category yet."
       />
 

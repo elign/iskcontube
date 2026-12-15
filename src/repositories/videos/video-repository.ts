@@ -7,6 +7,7 @@ import {
   Timestamp,
 } from "firebase-admin/firestore";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
+import { isShortDuration } from "@/lib/utils/duration";
 import { buildSearchTokens, tokenizeText } from "@/lib/utils/search-tokens";
 import type { YouTubeVideoDetail } from "@/lib/youtube/videos";
 import type { Channel } from "@/types/channel";
@@ -141,6 +142,7 @@ export async function upsertVideosBatch(
       ...(video.durationSeconds !== undefined
         ? { durationSeconds: video.durationSeconds }
         : {}),
+      isShort: isShortDuration(video.durationSeconds),
       embeddable: video.embeddable,
       // Preserve manual moderation status on existing videos; auto-hide Shorts if configured
       moderationStatus: existingModeration ?? (isShortFiltered ? "hidden" : "visible"),
@@ -182,6 +184,11 @@ function toIsoString(value: unknown): string {
 
 export function mapVideoDoc(doc: QueryDocumentSnapshot<DocumentData>): Video {
   const data = doc.data();
+  const durationSeconds =
+    typeof data.durationSeconds === "number"
+      ? data.durationSeconds
+      : undefined;
+
   return {
     youtubeVideoId: doc.id,
     channelId: typeof data.channelId === "string" ? data.channelId : "",
@@ -197,10 +204,11 @@ export function mapVideoDoc(doc: QueryDocumentSnapshot<DocumentData>): Video {
       typeof data.thumbnailUrl === "string" ? data.thumbnailUrl : undefined,
     publishedAt: toIsoString(data.publishedAt),
     duration: typeof data.duration === "string" ? data.duration : undefined,
-    durationSeconds:
-      typeof data.durationSeconds === "number"
-        ? data.durationSeconds
-        : undefined,
+    durationSeconds,
+    isShort:
+      typeof data.isShort === "boolean"
+        ? data.isShort
+        : isShortDuration(durationSeconds),
     embeddable: data.embeddable !== false,
     moderationStatus:
       data.moderationStatus === "hidden" ? "hidden" : "visible",
@@ -221,6 +229,7 @@ export interface AdminVideoFilters {
   categoryId?: string;
   moderationStatus?: ModerationStatus;
   availabilityStatus?: AvailabilityStatus;
+  format?: "all" | "normal" | "shorts";
   search?: string;
   limit?: number;
   cursor?: string;
@@ -262,10 +271,18 @@ export async function listAdminVideos(
     }
   }
 
-  const fetchLimit = filters.search ? Math.min(limit * 4, 200) : limit + 1;
+  const fetchLimit =
+    filters.search || (filters.format && filters.format !== "all")
+      ? Math.min(limit * 4, 200)
+      : limit + 1;
   const snap = await query.limit(fetchLimit).get();
 
   let videos = snap.docs.map(mapVideoDoc);
+  if (filters.format === "shorts") {
+    videos = videos.filter((v) => v.isShort);
+  } else if (filters.format === "normal") {
+    videos = videos.filter((v) => !v.isShort);
+  }
   if (filters.search) {
     const q = filters.search.trim().toLowerCase();
     videos = videos.filter(
@@ -310,6 +327,8 @@ export interface PublicVideoQueryOptions {
   sort?: "newest" | "oldest";
   limit?: number;
   cursor?: string;
+  /** "normal" excludes Shorts (< 2m), "shorts" returns only Shorts, "all" returns both. */
+  format?: "normal" | "shorts" | "all";
 }
 
 function isVideoPubliclyEligible(video: Video): boolean {
@@ -330,39 +349,83 @@ export async function listPublicVideos(
   const db = getAdminDb();
   const limit = Math.min(Math.max(options.limit ?? 24, 1), 60);
   const direction = options.sort === "oldest" ? "asc" : "desc";
+  const format = options.format ?? "normal";
 
-  let query: Query<DocumentData> = db
+  let baseQuery: Query<DocumentData> = db
     .collection(VIDEOS_COLLECTION)
     .where("channelActive", "==", true)
     .where("moderationStatus", "==", "visible")
     .where("availabilityStatus", "==", "available");
 
   if (options.channelId) {
-    query = query.where("channelId", "==", options.channelId);
+    baseQuery = baseQuery.where("channelId", "==", options.channelId);
   }
   if (options.categoryId) {
-    query = query.where("categoryIds", "array-contains", options.categoryId);
+    baseQuery = baseQuery.where("categoryIds", "array-contains", options.categoryId);
   }
 
-  query = query.orderBy("publishedAt", direction);
+  baseQuery = baseQuery.orderBy("publishedAt", direction);
 
+  let cursorSnap: QueryDocumentSnapshot<DocumentData> | undefined;
   if (options.cursor) {
-    const cursorSnap = await db
+    const snap = await db
       .collection(VIDEOS_COLLECTION)
       .doc(options.cursor)
       .get();
-    if (cursorSnap.exists) {
-      query = query.startAfter(cursorSnap);
+    if (snap.exists) {
+      cursorSnap = snap as QueryDocumentSnapshot<DocumentData>;
     }
   }
 
-  const snap = await query.limit(limit + 1).get();
-  const mapped = snap.docs.map(mapVideoDoc).filter(isVideoPubliclyEligible);
-  const hasMore = mapped.length > limit;
-  const videos = hasMore ? mapped.slice(0, limit) : mapped;
-  const nextCursor = hasMore
-    ? videos[videos.length - 1]?.youtubeVideoId ?? null
-    : null;
+  const matchesFormat = (v: Video) => {
+    if (format === "shorts") return v.isShort === true;
+    if (format === "normal") return v.isShort === false;
+    return true;
+  };
+
+  const collected: Video[] = [];
+  let hasMoreInDb = false;
+  const maxScanIterations = 5;
+  const scanBatchSize = Math.min(limit * 2, 60);
+
+  for (let i = 0; i < maxScanIterations; i++) {
+    let q = baseQuery;
+    if (cursorSnap) {
+      q = q.startAfter(cursorSnap);
+    }
+    const snap = await q.limit(scanBatchSize).get();
+    if (snap.empty) {
+      hasMoreInDb = false;
+      break;
+    }
+
+    for (const doc of snap.docs) {
+      const video = mapVideoDoc(doc);
+      if (isVideoPubliclyEligible(video) && matchesFormat(video)) {
+        collected.push(video);
+        if (collected.length > limit) {
+          hasMoreInDb = true;
+          break;
+        }
+      }
+    }
+
+    if (collected.length > limit) break;
+
+    if (snap.size < scanBatchSize) {
+      hasMoreInDb = false;
+      break;
+    }
+
+    cursorSnap = snap.docs[snap.docs.length - 1];
+    hasMoreInDb = true;
+  }
+
+  const videos = collected.slice(0, limit);
+  const nextCursor =
+    hasMoreInDb && videos.length > 0
+      ? videos[videos.length - 1].youtubeVideoId
+      : null;
 
   return { videos, nextCursor };
 }
@@ -407,24 +470,33 @@ export async function getAdjacentPublicVideos(video: Video): Promise<{
     baseQuery
       .orderBy("publishedAt", "asc")
       .startAfter(currentSnap)
-      .limit(1)
+      .limit(10)
       .get(),
     baseQuery
       .orderBy("publishedAt", "desc")
       .startAfter(currentSnap)
-      .limit(1)
+      .limit(10)
       .get(),
   ]);
 
+  const targetIsShort = video.isShort;
+  const prevMatch = prevSnap.docs
+    .map(mapVideoDoc)
+    .find((v) => isVideoPubliclyEligible(v) && v.isShort === targetIsShort);
+  const nextMatch = nextSnap.docs
+    .map(mapVideoDoc)
+    .find((v) => isVideoPubliclyEligible(v) && v.isShort === targetIsShort);
+
   return {
-    previous: prevSnap.empty ? null : mapVideoDoc(prevSnap.docs[0]),
-    next: nextSnap.empty ? null : mapVideoDoc(nextSnap.docs[0]),
+    previous: prevMatch ?? null,
+    next: nextMatch ?? null,
   };
 }
 
 export async function searchPublicVideos(
   queryText: string,
-  limit = 24
+  limit = 24,
+  format: "all" | "normal" | "shorts" = "all"
 ): Promise<Video[]> {
   if (!isFirebaseAdminConfigured()) return [];
 
@@ -446,9 +518,12 @@ export async function searchPublicVideos(
     .get();
 
   const lowerQuery = trimmed.toLowerCase();
-  const candidates = snap.docs
-    .map(mapVideoDoc)
-    .filter(isVideoPubliclyEligible);
+  const candidates = snap.docs.map(mapVideoDoc).filter((v) => {
+    if (!isVideoPubliclyEligible(v)) return false;
+    if (format === "shorts") return v.isShort;
+    if (format === "normal") return !v.isShort;
+    return true;
+  });
 
   const scored = candidates
     .map((video) => {
@@ -464,4 +539,56 @@ export async function searchPublicVideos(
     .sort((a, b) => b.score - a.score);
 
   return scored.slice(0, limit).map((s) => s.video);
+}
+
+export async function backfillShortsClassification(): Promise<{
+  totalProcessed: number;
+  shortsCount: number;
+  normalCount: number;
+}> {
+  if (!isFirebaseAdminConfigured()) {
+    return { totalProcessed: 0, shortsCount: 0, normalCount: 0 };
+  }
+
+  const db = getAdminDb();
+  let lastDoc: QueryDocumentSnapshot<DocumentData> | undefined;
+  let totalProcessed = 0;
+  let shortsCount = 0;
+  let normalCount = 0;
+
+  while (true) {
+    let query: Query<DocumentData> = db
+      .collection(VIDEOS_COLLECTION)
+      .limit(450);
+    if (lastDoc) {
+      query = query.startAfter(lastDoc);
+    }
+
+    const snap = await query.get();
+    if (snap.empty) break;
+
+    const batch = db.batch();
+    for (const doc of snap.docs) {
+      const durationSeconds = doc.data().durationSeconds;
+      const isShort = isShortDuration(
+        typeof durationSeconds === "number" ? durationSeconds : undefined
+      );
+      if (isShort) {
+        shortsCount += 1;
+      } else {
+        normalCount += 1;
+      }
+      batch.update(doc.ref, {
+        isShort,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      totalProcessed += 1;
+    }
+
+    await batch.commit();
+    if (snap.size < 450) break;
+    lastDoc = snap.docs[snap.docs.length - 1];
+  }
+
+  return { totalProcessed, shortsCount, normalCount };
 }

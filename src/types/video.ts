@@ -19,6 +19,7 @@ export interface Video {
   publishedAt: string;
   duration?: string;
   durationSeconds?: number;
+  isShort: boolean;
   embeddable: boolean;
   moderationStatus: ModerationStatus;
   availabilityStatus: AvailabilityStatus;

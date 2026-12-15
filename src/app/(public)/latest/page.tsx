@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { CursorPagination } from "@/components/videos/cursor-pagination";
 import { VideoGrid } from "@/components/videos/video-grid";
-import { getPublicLatestVideos } from "@/services/public-library-service";
+import { getPublicChannelThumbnails, getPublicLatestVideos } from "@/services/public-library-service";
 
 export const dynamic = "force-dynamic";
 
@@ -18,14 +18,17 @@ export default async function LatestPage({ searchParams }: LatestPageProps) {
   const params = await searchParams;
   const sort = params.sort === "oldest" ? "oldest" : "newest";
 
-  const { videos, nextCursor, channels, categories } =
-    await getPublicLatestVideos({
-      channelId: params.channel || undefined,
-      categoryId: params.category || undefined,
-      sort,
-      cursor: params.cursor || undefined,
-      limit: 24,
-    });
+  const [{ videos, nextCursor, channels, categories }, channelThumbnails] =
+    await Promise.all([
+      getPublicLatestVideos({
+        channelId: params.channel || undefined,
+        categoryId: params.category || undefined,
+        sort,
+        cursor: params.cursor || undefined,
+        limit: 24,
+      }),
+      getPublicChannelThumbnails(),
+    ]);
 
   return (
     <div className="space-y-6">
@@ -90,6 +93,7 @@ export default async function LatestPage({ searchParams }: LatestPageProps) {
 
       <VideoGrid
         videos={videos}
+        channelThumbnails={channelThumbnails}
         emptyMessage="No videos match the selected filters."
       />
 

@@ -7,7 +7,11 @@ import {
   getChannelById,
   listActiveChannels,
 } from "@/repositories/channels/channel-repository";
-import { listPublishedSeries } from "@/repositories/series/series-repository";
+import { getVideosMapByIds } from "@/repositories/personal/personal-repository";
+import {
+  getPublishedSeriesBySlug,
+  listPublishedSeries,
+} from "@/repositories/series/series-repository";
 import { getLibrarySettings } from "@/repositories/settings/settings-repository";
 import {
   getAdjacentPublicVideos,
@@ -21,16 +25,32 @@ import type { Channel } from "@/types/channel";
 import type { PublicSeries } from "@/types/series";
 import type { Video } from "@/types/video";
 
+export async function getPublicChannelThumbnails(): Promise<
+  Record<string, string>
+> {
+  const channels = await listActiveChannels();
+  const map: Record<string, string> = {};
+  for (const ch of channels) {
+    if (ch.thumbnailUrl) {
+      map[ch.youtubeChannelId] = ch.thumbnailUrl;
+    }
+  }
+  return map;
+}
+
 export async function getHomepageData(): Promise<{
   latestVideos: Video[];
+  shorts: Video[];
   categories: Category[];
   channels: Channel[];
+  channelThumbnails: Record<string, string>;
   featuredVideo: Video | null;
   series: PublicSeries[];
 }> {
-  const [videosRes, categories, channels, settings, seriesList] =
+  const [videosRes, shortsRes, categories, channels, settings, seriesList] =
     await Promise.all([
-      listPublicVideos({ limit: 12 }),
+      listPublicVideos({ format: "normal", limit: 20 }),
+      listPublicVideos({ format: "shorts", limit: 6 }),
       listActiveCategories(),
       listActiveChannels(),
       getLibrarySettings(),
@@ -41,10 +61,19 @@ export async function getHomepageData(): Promise<{
     ? await getPublicVideoById(settings.featuredVideoId)
     : null;
 
+  const channelThumbnails: Record<string, string> = {};
+  for (const ch of channels) {
+    if (ch.thumbnailUrl) {
+      channelThumbnails[ch.youtubeChannelId] = ch.thumbnailUrl;
+    }
+  }
+
   return {
     latestVideos: videosRes.videos,
+    shorts: shortsRes.videos,
     categories,
-    channels: channels.slice(0, 6),
+    channels: channels.slice(0, 8),
+    channelThumbnails,
     featuredVideo,
     series: seriesList.slice(0, 3),
   };
@@ -107,7 +136,8 @@ export async function getPublicCategoryDetail(
 
 export async function getPublicChannelDetail(
   channelId: string,
-  cursor?: string
+  cursor?: string,
+  tab: "videos" | "shorts" = "videos"
 ): Promise<{
   channel: Channel;
   videos: Video[];
@@ -118,7 +148,12 @@ export async function getPublicChannelDetail(
   if (!channel || !channel.isActive) return null;
 
   const [videosRes, allCategories] = await Promise.all([
-    listPublicVideos({ channelId: channel.youtubeChannelId, limit: 24, cursor }),
+    listPublicVideos({
+      channelId: channel.youtubeChannelId,
+      format: tab === "shorts" ? "shorts" : "normal",
+      limit: 24,
+      cursor,
+    }),
     listActiveCategories(),
   ]);
 
@@ -134,20 +169,33 @@ export async function getPublicChannelDetail(
   };
 }
 
-export async function getPublicWatchData(videoId: string): Promise<{
+export async function getPublicWatchData(
+  videoId: string,
+  seriesSlug?: string
+): Promise<{
   video: Video;
   channel: Channel | null;
   previous: Video | null;
   next: Video | null;
   moreFromChannel: Video[];
+  activeSeries: {
+    title: string;
+    slug: string;
+    videos: Video[];
+  } | null;
 } | null> {
   const video = await getPublicVideoById(videoId);
   if (!video) return null;
 
-  const [channel, adjacent, channelVideos] = await Promise.all([
+  const [channel, adjacent, channelVideos, seriesDoc] = await Promise.all([
     getChannelById(video.channelId),
     getAdjacentPublicVideos(video),
-    listPublicVideos({ channelId: video.channelId, limit: 7 }),
+    listPublicVideos({
+      channelId: video.channelId,
+      format: video.isShort ? "shorts" : "normal",
+      limit: 7,
+    }),
+    seriesSlug ? getPublishedSeriesBySlug(seriesSlug) : Promise.resolve(null),
   ]);
 
   // Double-check channel is active
@@ -157,15 +205,57 @@ export async function getPublicWatchData(videoId: string): Promise<{
     .filter((v) => v.youtubeVideoId !== video.youtubeVideoId)
     .slice(0, 6);
 
+  let previous = adjacent.previous;
+  let next = adjacent.next;
+  let activeSeries: { title: string; slug: string; videos: Video[] } | null =
+    null;
+
+  if (seriesDoc && seriesDoc.videoIds.includes(video.youtubeVideoId)) {
+    const videosMap = await getVideosMapByIds(seriesDoc.videoIds);
+    const ordered = seriesDoc.videoIds
+      .map((id) => videosMap[id])
+      .filter(
+        (v): v is Video =>
+          Boolean(v) &&
+          v.channelActive === true &&
+          v.moderationStatus === "visible" &&
+          v.availabilityStatus === "available"
+      );
+
+    const idx = ordered.findIndex(
+      (v) => v.youtubeVideoId === video.youtubeVideoId
+    );
+    if (idx !== -1) {
+      previous = idx > 0 ? ordered[idx - 1] : null;
+      next = idx < ordered.length - 1 ? ordered[idx + 1] : null;
+      activeSeries = {
+        title: seriesDoc.title,
+        slug: seriesDoc.slug,
+        videos: ordered,
+      };
+    }
+  }
+
   return {
     video,
     channel,
-    previous: adjacent.previous,
-    next: adjacent.next,
+    previous,
+    next,
     moreFromChannel,
+    activeSeries,
   };
 }
 
-export async function searchLibrary(query: string): Promise<Video[]> {
-  return searchPublicVideos(query, 24);
+export async function searchLibrary(
+  query: string,
+  format: "all" | "normal" | "shorts" = "all"
+): Promise<Video[]> {
+  return searchPublicVideos(query, 24, format);
+}
+
+export async function getPublicShorts(
+  cursor?: string,
+  limit = 12
+): Promise<{ videos: Video[]; nextCursor: string | null }> {
+  return listPublicVideos({ format: "shorts", limit, cursor });
 }

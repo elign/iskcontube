@@ -1,36 +1,34 @@
 # IskconTube — Project Progress
 
 ## Current Phase
-- **All Phases (0–9) + Post-Launch Automation & Feature Polish** — **COMPLETED**
-- **Project Status**: Production-ready, zero-cost, hands-off configuration complete.
+- **All Phases (0–9) + YouTube UX, Shorts (<2m), Series Queues & Admin Polish** — **COMPLETED**
+- **Project Status**: Complete, verified, and production-ready.
 
 ---
 
-## Completed Improvements & Features
-1. **Hands-Off Automation**:
-   - Auto-resume quota-paused `historical_import` jobs inside `syncAllActiveChannels()` when triggered by cron (`src/services/sync-service.ts`).
-   - Added free 6-hour GitHub Actions scheduler workflow (`.github/workflows/sync.yml`) targeting `/api/sync/cron` with `CRON_SECRET`.
-   - Added `minDurationSeconds` Shorts filter in `appSettings/library` (`src/repositories/settings/settings-repository.ts`, `/admin/settings`) applied automatically during imports and syncs.
-2. **Search & Curation**:
-   - Added 3–5 character prefix search tokens in `src/lib/utils/search-tokens.ts` for partial-word Firestore search.
-   - Added **Pinned Homepage Featured Video** (`featuredVideoId` in `/admin/settings` rendered on `/`).
-   - Added **Curated Public Series** (`/admin/series`, `/series`, `/series/[slug]`, `/api/admin/series`).
-   - Added public **RSS 2.0 Feed** at `/feed.xml`.
-3. **Watch & Sharing Polish**:
-   - Added OpenGraph video thumbnail metadata and `?t=<seconds>` start-time support on `/watch/[videoId]`.
-   - Added one-click `ShareVideoButton` and zero-account local `ContinueWatchingStrip` (`localStorage` only).
-4. **Unified Risograph Press Design & Security**:
-   - Applied Risograph Press typography (`Bricolage Grotesque`, `Source Serif 4`, `DM Mono`), tokens, 2px borders, and offset shadows across `Card`, `Button`, navbar, homepage, and video cards.
-   - Updated `firestore.rules` via `firestore-rules-author` to protect `publicSeries` and `appSettings`.
+## Summary of Implemented Capabilities
+1. **Strict Content Control & Security**:
+   - Single-admin Firebase Auth (`__session` cookie + `ADMIN_UIDS`/`ADMIN_EMAILS`/`admins/{uid}`), server-only Firebase Admin SDK, `firestore.rules` (client writes disabled, private collections locked, public reads strictly gated), and `CRON_SECRET`-protected sync endpoints.
+2. **Channel Management & Historical Import**:
+   - YouTube channel URL parser (`@handle`, `/channel/`, `/c/`, `/user/`), preview, duplicate prevention, enable/disable with batched video propagation, category checkboxes, and resumable paginated `uploads` playlist import (`syncJobs`).
+3. **Zero-Cost Automatic Synchronization**:
+   - Incremental new-upload detection, deleted/private video handling, manual sync triggers, auto-resumption of quota-paused imports in cron, daily `vercel.json` cron + 6-hour `.github/workflows/sync.yml`, and optional `< 65s` auto-hide Shorts filter.
+4. **Shorts (< 2m) & YouTube-Style UX**:
+   - Automatic `isShort` classification (`< 120s`) + one-click backfill in `/admin/videos`.
+   - YouTube-style top search header + collapsible left icon sidebar (`PublicShell`) + mobile bottom bar.
+   - Homepage rhythm: Category chips → Long-form Videos → Middle 9:16 Shorts Shelf → More Long-form Videos → Series & Channels.
+   - Dedicated vertical snap-scroll `/shorts` player with lazy single-player mounting and keyboard navigation.
+   - Channel detail `Videos` / `Shorts` tabs and Search `All` / `Videos` / `Shorts` tabs.
+5. **Watch Experience, Series & Admin Tools**:
+   - Two-column `/watch/[videoId]` layout with **Theater Mode**, **Loop** (kirtan/japa), **Auto-Next** (library/series queue only), **Series episode queue** (`?series=slug`), `?t=` start-time sharing, OpenGraph previews, and local `Continue Watching`.
+   - Admin tools: One-click **Pin Featured** and format filter in `/admin/videos`; interactive video search picker in `/admin/series`; Watch Later / Favorites / Personal Playlists / Viewing History in `/admin/personal`.
+6. **Branding & SEO**:
+   - Risograph Press design system (`Bricolage Grotesque`, `Source Serif 4`, `DM Mono`, `#f4eddc` / `#1d3aa8` / `#ffb7d9`), custom `icon.svg`, `not-found.tsx`, `robots.ts`, `sitemap.ts`, and `/feed.xml`.
 
 ---
 
-## Verification Results
+## Final Verification Results
 - `npm run typecheck`: **Passed** (0 errors).
 - `npm run lint`: **Passed** (0 errors).
-- `npm test`: **Passed** (9 test files, 30/30 tests passed).
-- `npm run build`: **Passed** (39 routes compiled cleanly).
-- Runtime route checks (`next start -p 3013`):
-  - `/`, `/series`, `/feed.xml` → `200`
-  - `/admin/series` (unauthenticated) → `307`
-  - `/api/admin/series`, `/api/admin/settings` (unauthenticated) → `401`
+- `npm test`: **Passed** (9 test files, 32/32 tests passed).
+- `npm run build`: **Passed** (44 routes compiled cleanly).

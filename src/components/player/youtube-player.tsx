@@ -7,6 +7,8 @@ import { recordLocalWatchItem } from "@/components/videos/continue-watching-stri
 
 interface YTPlayerInstance {
   destroy: () => void;
+  seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+  playVideo: () => void;
 }
 
 interface YTNamespace {
@@ -19,6 +21,7 @@ interface YTNamespace {
       playerVars?: Record<string, string | number>;
       events?: {
         onError?: (event: { data: number }) => void;
+        onStateChange?: (event: { data: number }) => void;
       };
     }
   ) => YTPlayerInstance;
@@ -38,6 +41,9 @@ interface YouTubePlayerProps {
   thumbnailUrl?: string;
   embeddable: boolean;
   startSeconds?: number;
+  autoplay?: boolean;
+  loop?: boolean;
+  onEnded?: () => void;
 }
 
 function getYouTubeErrorMessage(errorCode: number): string {
@@ -94,9 +100,23 @@ export function YouTubePlayer({
   thumbnailUrl,
   embeddable,
   startSeconds,
+  autoplay = false,
+  loop = false,
+  onEnded,
 }: YouTubePlayerProps) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const playerRef = React.useRef<YTPlayerInstance | null>(null);
+  const loopRef = React.useRef(loop);
+  const onEndedRef = React.useRef(onEnded);
+
+  React.useEffect(() => {
+    loopRef.current = loop;
+  }, [loop]);
+
+  React.useEffect(() => {
+    onEndedRef.current = onEnded;
+  }, [onEnded]);
+
   const [playerError, setPlayerError] = React.useState<string | null>(
     embeddable
       ? null
@@ -133,14 +153,27 @@ export function YouTubePlayer({
         playerVars: {
           rel: 0,
           controls: 1,
+          playsinline: 1,
           enablejsapi: 1,
           origin: window.location.origin,
+          ...(autoplay ? { autoplay: 1 } : {}),
           ...(startSeconds && startSeconds > 0 ? { start: startSeconds } : {}),
         },
         events: {
           onError: (event) => {
             if (!cancelled) {
               setPlayerError(getYouTubeErrorMessage(event.data));
+            }
+          },
+          onStateChange: (event) => {
+            // 0 === YT.PlayerState.ENDED
+            if (event.data === 0 && !cancelled) {
+              if (loopRef.current) {
+                playerRef.current?.seekTo(0, true);
+                playerRef.current?.playVideo();
+              } else {
+                onEndedRef.current?.();
+              }
             }
           },
         },
@@ -158,7 +191,7 @@ export function YouTubePlayer({
         playerRef.current = null;
       }
     };
-  }, [videoId, embeddable, startSeconds]);
+  }, [videoId, embeddable, startSeconds, autoplay]);
 
   if (playerError) {
     return (

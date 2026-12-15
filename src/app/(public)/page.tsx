@@ -1,9 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Layers, Play, Sparkles, Tv } from "lucide-react";
+import { ArrowRight, Layers, Play, Tv } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ContinueWatchingStrip } from "@/components/videos/continue-watching-strip";
+import { ShortsShelf } from "@/components/videos/shorts-shelf";
 import { VideoGrid } from "@/components/videos/video-grid";
 import { formatDuration } from "@/lib/utils/duration";
 import { getHomepageData } from "@/services/public-library-service";
@@ -11,51 +12,49 @@ import { getHomepageData } from "@/services/public-library-service";
 export const revalidate = 60;
 
 export default async function HomePage() {
-  const { latestVideos, categories, channels, featuredVideo, series } =
-    await getHomepageData();
+  const {
+    latestVideos,
+    shorts,
+    categories,
+    channels,
+    channelThumbnails,
+    featuredVideo,
+    series,
+  } = await getHomepageData();
+
+  const topVideos = latestVideos.slice(0, 8);
+  const bottomVideos = latestVideos.slice(8, 20);
 
   return (
-    <div className="space-y-10">
-      <section className="riso-card riso-grain relative overflow-hidden p-6 sm:p-10">
-        <div className="max-w-2xl space-y-4">
-          <div className="inline-flex items-center gap-2 rounded-none border border-primary bg-secondary px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-secondary-foreground">
-            <Sparkles className="h-3.5 w-3.5" />
-            00 &middot; Curated Spiritual Library
-          </div>
-          <h1 className="font-heading text-4xl font-extrabold leading-[0.98] tracking-[-0.035em] sm:text-5xl">
-            Peaceful, distraction-free spiritual wisdom.
-          </h1>
-          <p className="max-w-[62ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Watch kirtans, Bhagavad-gita &amp; Srimad-Bhagavatam classes, and
-            devotional talks from approved channels only—free from algorithmic
-            clutter.
-          </p>
-        </div>
+    <div className="space-y-8">
+      {/* YouTube-style Category Chips Bar */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <Link href="/">
+          <Badge className="shrink-0 cursor-pointer rounded-[2px] border-2 border-primary bg-primary px-3 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-primary-foreground">
+            All
+          </Badge>
+        </Link>
+        {categories.map((cat) => (
+          <Link key={cat.id} href={`/categories/${cat.slug}`}>
+            <Badge
+              variant="secondary"
+              className="shrink-0 cursor-pointer rounded-[2px] border-2 border-primary/50 bg-card px-3 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-foreground transition-colors hover:border-primary hover:bg-secondary"
+            >
+              {cat.name}
+            </Badge>
+          </Link>
+        ))}
+      </div>
 
-        {categories.length > 0 && (
-          <div className="mt-6 flex flex-wrap gap-2">
-            {categories.map((cat) => (
-              <Link key={cat.id} href={`/categories/${cat.slug}`}>
-                <Badge
-                  variant="secondary"
-                  className="cursor-pointer rounded-none border border-primary/50 bg-secondary px-3 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-secondary-foreground transition-all duration-120 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-accent hover:text-accent-foreground hover:shadow-[2px_2px_0_rgba(255,72,160,0.85)]"
-                >
-                  {cat.name}
-                </Badge>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
-
+      {/* Optional Pinned Featured Video */}
       {featuredVideo && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.06em] text-primary">
-            <span>01 &middot; Featured Selection</span>
+        <section className="space-y-2.5">
+          <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-primary">
+            Featured Selection
           </div>
           <Link
             href={`/watch/${featuredVideo.youtubeVideoId}`}
-            className="riso-card riso-card-interactive grid gap-5 p-4 sm:grid-cols-[280px_1fr] sm:items-center"
+            className="riso-card riso-card-interactive riso-grain grid gap-5 p-4 sm:grid-cols-[300px_1fr] sm:items-center"
           >
             <div className="relative aspect-video w-full overflow-hidden rounded-[2px] border-2 border-primary bg-muted">
               {featuredVideo.thumbnailUrl && (
@@ -88,34 +87,46 @@ export default async function HomePage() {
         </section>
       )}
 
+      {/* Local Continue Watching Strip (if any) */}
       <ContinueWatchingStrip />
 
+      {/* 1. First Block: Big Long-Form Videos */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between border-b-2 border-primary pb-2">
-          <h2 className="font-heading text-2xl font-extrabold tracking-tight">
-            Latest Videos
-          </h2>
-          <Button
-            variant="ghost"
-            size="sm"
-            nativeButton={false}
-            render={<Link href="/latest" />}
-          >
-            View all
-            <ArrowRight className="ml-1.5 h-4 w-4" />
-          </Button>
-        </div>
-
         <VideoGrid
-          videos={latestVideos}
+          videos={topVideos}
+          channelThumbnails={channelThumbnails}
           emptyMessage="No videos indexed yet. Approved channel uploads will appear here."
         />
       </section>
 
+      {/* 2. Middle Block: Shorts Shelf (< 2m) */}
+      <ShortsShelf shorts={shorts} />
+
+      {/* 3. Lower Block: More Long-Form Videos */}
+      {bottomVideos.length > 0 && (
+        <section className="space-y-4">
+          <VideoGrid
+            videos={bottomVideos}
+            channelThumbnails={channelThumbnails}
+          />
+          <div className="flex justify-center pt-2">
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link href="/latest" />}
+            >
+              Browse All Latest Videos
+              <ArrowRight className="ml-1.5 h-4 w-4" />
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {/* Curated Series */}
       {series.length > 0 && (
         <section className="space-y-4">
           <div className="flex items-center justify-between border-b-2 border-primary pb-2">
-            <h2 className="font-heading text-2xl font-extrabold tracking-tight">
+            <h2 className="font-heading text-xl font-extrabold tracking-tight">
               Curated Series
             </h2>
             <Button
@@ -157,52 +168,49 @@ export default async function HomePage() {
         </section>
       )}
 
-      <section className="space-y-4">
-        <div className="flex items-center justify-between border-b-2 border-primary pb-2">
-          <h2 className="font-heading text-2xl font-extrabold tracking-tight">
-            Approved Channels
-          </h2>
-          <Button
-            variant="ghost"
-            size="sm"
-            nativeButton={false}
-            render={<Link href="/channels" />}
-          >
-            All channels
-            <ArrowRight className="ml-1.5 h-4 w-4" />
-          </Button>
-        </div>
-
-        {channels.length === 0 ? (
-          <div className="riso-card py-10 text-center text-sm text-muted-foreground">
-            No approved channels yet.
+      {/* Approved Channels */}
+      {channels.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between border-b-2 border-primary pb-2">
+            <h2 className="font-heading text-xl font-extrabold tracking-tight">
+              Approved Channels
+            </h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              nativeButton={false}
+              render={<Link href="/channels" />}
+            >
+              All channels
+              <ArrowRight className="ml-1.5 h-4 w-4" />
+            </Button>
           </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {channels.map((channel) => (
               <Link
                 key={channel.youtubeChannelId}
                 href={`/channels/${channel.youtubeChannelId}`}
               >
-                <div className="riso-card riso-card-interactive flex h-full items-center gap-3 p-4">
+                <div className="riso-card riso-card-interactive flex h-full items-center gap-3 p-3.5">
                   {channel.thumbnailUrl ? (
                     <Image
                       src={channel.thumbnailUrl}
                       alt={channel.name}
-                      width={44}
-                      height={44}
-                      className="h-11 w-11 shrink-0 rounded-full border-2 border-primary object-cover"
+                      width={40}
+                      height={40}
+                      className="h-10 w-10 shrink-0 rounded-full border-2 border-primary object-cover"
                     />
                   ) : (
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-muted">
-                      <Tv className="h-5 w-5 text-muted-foreground" />
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-muted">
+                      <Tv className="h-4 w-4 text-muted-foreground" />
                     </div>
                   )}
                   <div className="min-w-0">
-                    <p className="truncate font-heading text-base font-semibold">
+                    <p className="truncate font-heading text-sm font-semibold">
                       {channel.name}
                     </p>
-                    <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.04em] text-muted-foreground">
                       {channel.videoCountIndexed} videos
                     </p>
                   </div>
@@ -210,8 +218,8 @@ export default async function HomePage() {
               </Link>
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }

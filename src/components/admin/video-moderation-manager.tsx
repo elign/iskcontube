@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  Pin,
   Search,
   Video as VideoIcon,
 } from "lucide-react";
@@ -47,9 +48,64 @@ export function VideoModerationManager({
   const [categoryId, setCategoryId] = React.useState("");
   const [moderationStatus, setModerationStatus] = React.useState("");
   const [availabilityStatus, setAvailabilityStatus] = React.useState("");
+  const [formatFilter, setFormatFilter] = React.useState("all");
   const [loading, setLoading] = React.useState(false);
   const [togglingId, setTogglingId] = React.useState<string | null>(null);
+  const [pinningId, setPinningId] = React.useState<string | null>(null);
+  const [backfilling, setBackfilling] = React.useState(false);
+  const [backfillInfo, setBackfillInfo] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+
+  async function handlePinFeatured(video: Video) {
+    setPinningId(video.youtubeVideoId);
+    setError(null);
+    setBackfillInfo(null);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ featuredVideoId: video.youtubeVideoId }),
+      });
+      if (!res.ok) {
+        throw new Error("Failed to pin video.");
+      }
+      setBackfillInfo(`Pinned "${video.title}" as the Featured Homepage video.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to pin video.");
+    } finally {
+      setPinningId(null);
+    }
+  }
+
+  async function handleBackfillShorts() {
+    setBackfilling(true);
+    setError(null);
+    setBackfillInfo(null);
+    try {
+      const res = await fetch("/api/admin/videos/backfill-shorts", {
+        method: "POST",
+      });
+      const data = (await res.json()) as {
+        totalProcessed?: number;
+        shortsCount?: number;
+        normalCount?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Failed to classify videos.");
+      }
+      setBackfillInfo(
+        `Classified ${data.totalProcessed ?? 0} videos: ${data.shortsCount ?? 0} Shorts (< 2m), ${data.normalCount ?? 0} normal videos.`
+      );
+      await fetchVideos(null, false);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to classify videos."
+      );
+    } finally {
+      setBackfilling(false);
+    }
+  }
 
   async function fetchVideos(cursor?: string | null, append = false) {
     setLoading(true);
@@ -63,6 +119,7 @@ export function VideoModerationManager({
       if (moderationStatus) params.set("moderationStatus", moderationStatus);
       if (availabilityStatus)
         params.set("availabilityStatus", availabilityStatus);
+      if (formatFilter !== "all") params.set("format", formatFilter);
       if (cursor) params.set("cursor", cursor);
 
       const res = await fetch(`/api/admin/videos?${params.toString()}`);
@@ -128,6 +185,11 @@ export function VideoModerationManager({
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
+      {backfillInfo && (
+        <Alert>
+          <AlertDescription>{backfillInfo}</AlertDescription>
+        </Alert>
+      )}
 
       <Card>
         <CardHeader>
@@ -140,7 +202,7 @@ export function VideoModerationManager({
         <CardContent>
           <form
             onSubmit={handleFilterSubmit}
-            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6"
           >
             <Input
               placeholder="Search title, channel, or ID..."
@@ -174,6 +236,17 @@ export function VideoModerationManager({
                   {cat.name}
                 </option>
               ))}
+            </select>
+
+            <select
+              aria-label="Filter by format"
+              value={formatFilter}
+              onChange={(e) => setFormatFilter(e.target.value)}
+              className="h-9 rounded-md border bg-background px-3 text-sm"
+            >
+              <option value="all">All Formats</option>
+              <option value="normal">Long Videos (&ge;2m)</option>
+              <option value="shorts">Shorts (&lt;2m)</option>
             </select>
 
             <select
@@ -213,10 +286,20 @@ export function VideoModerationManager({
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-lg">
             Indexed Videos ({videos.length})
           </CardTitle>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={backfilling}
+            onClick={handleBackfillShorts}
+          >
+            {backfilling && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+            Classify Existing Shorts (&lt;2m)
+          </Button>
         </CardHeader>
         <CardContent>
           {videos.length === 0 ? (
@@ -276,6 +359,9 @@ export function VideoModerationManager({
                           >
                             {video.availabilityStatus}
                           </Badge>
+                          {video.isShort && (
+                            <Badge variant="secondary">Short (&lt;2m)</Badge>
+                          )}
                           {!video.channelActive && (
                             <Badge variant="secondary">Channel Disabled</Badge>
                           )}
@@ -283,22 +369,38 @@ export function VideoModerationManager({
                       </div>
                     </div>
 
-                    <Button
-                      variant={isHidden ? "default" : "outline"}
-                      size="sm"
-                      disabled={togglingId === video.youtubeVideoId}
-                      onClick={() => handleToggleModeration(video)}
-                      className="shrink-0"
-                    >
-                      {togglingId === video.youtubeVideoId ? (
-                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                      ) : isHidden ? (
-                        <Eye className="mr-1.5 h-3.5 w-3.5" />
-                      ) : (
-                        <EyeOff className="mr-1.5 h-3.5 w-3.5" />
-                      )}
-                      {isHidden ? "Restore" : "Hide"}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={pinningId === video.youtubeVideoId}
+                        onClick={() => handlePinFeatured(video)}
+                        title="Pin as Featured Homepage Video"
+                      >
+                        {pinningId === video.youtubeVideoId ? (
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Pin className="mr-1.5 h-3.5 w-3.5" />
+                        )}
+                        Pin
+                      </Button>
+
+                      <Button
+                        variant={isHidden ? "default" : "outline"}
+                        size="sm"
+                        disabled={togglingId === video.youtubeVideoId}
+                        onClick={() => handleToggleModeration(video)}
+                      >
+                        {togglingId === video.youtubeVideoId ? (
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        ) : isHidden ? (
+                          <Eye className="mr-1.5 h-3.5 w-3.5" />
+                        ) : (
+                          <EyeOff className="mr-1.5 h-3.5 w-3.5" />
+                        )}
+                        {isHidden ? "Restore" : "Hide"}
+                      </Button>
+                    </div>
                   </div>
                 );
               })}

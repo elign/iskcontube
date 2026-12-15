@@ -12,6 +12,7 @@ export async function GET(request: NextRequest) {
   const categoryId = searchParams.get("categoryId") || undefined;
   const moderationParam = searchParams.get("moderationStatus");
   const availabilityParam = searchParams.get("availabilityStatus");
+  const formatParam = searchParams.get("format");
   const search = searchParams.get("search") || undefined;
   const cursor = searchParams.get("cursor") || undefined;
   const limitParam = Number(searchParams.get("limit") || "30");
@@ -29,11 +30,17 @@ export async function GET(request: NextRequest) {
       ? availabilityParam
       : undefined;
 
+  const format: "all" | "normal" | "shorts" =
+    formatParam === "normal" || formatParam === "shorts"
+      ? formatParam
+      : "all";
+
   const result = await getAdminVideos({
     channelId,
     categoryId,
     moderationStatus,
     availabilityStatus,
+    format,
     search,
     cursor,
     limit: Number.isFinite(limitParam) ? limitParam : 30,

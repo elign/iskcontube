@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatDuration,
+  isShortDuration,
   parseIso8601DurationToSeconds,
 } from "@/lib/utils/duration";
 import { buildSearchTokens } from "@/lib/utils/search-tokens";
@@ -18,6 +19,14 @@ describe("duration utilities", () => {
     expect(formatDuration(933)).toBe("15:33");
     expect(formatDuration(3902)).toBe("1:05:02");
     expect(formatDuration(null)).toBeNull();
+  });
+
+  it("classifies videos shorter than 2 minutes as Shorts", () => {
+    expect(isShortDuration(45)).toBe(true);
+    expect(isShortDuration(119)).toBe(true);
+    expect(isShortDuration(120)).toBe(false);
+    expect(isShortDuration(600)).toBe(false);
+    expect(isShortDuration(undefined)).toBe(false);
   });
 });
 

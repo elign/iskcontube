@@ -1,3 +1,13 @@
+export const SHORT_MAX_DURATION_SECONDS = 120;
+
+export function isShortDuration(durationSeconds?: number | null): boolean {
+  return (
+    typeof durationSeconds === "number" &&
+    durationSeconds > 0 &&
+    durationSeconds < SHORT_MAX_DURATION_SECONDS
+  );
+}
+
 /**
  * Parses an ISO 8601 duration string (e.g. "PT1H5M33S") into total seconds.
  */
