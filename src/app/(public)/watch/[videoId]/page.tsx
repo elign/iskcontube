@@ -160,12 +160,12 @@ export default async function WatchPage({
   const { video, channel, previous, next, moreFromChannel, activeSeries } = data;
   const durationLabel = formatDuration(video.durationSeconds);
 
-  const adminSession = await getAdminSession();
+  const adminSession = await getAdminSession().catch(() => null);
   const adminPersonal = adminSession
     ? await Promise.all([
         getUserPreferences(adminSession.uid),
         listPersonalPlaylists(adminSession.uid),
-      ])
+      ]).catch(() => null)
     : null;
 
   const buildWatchHref = (targetVideoId: string) =>

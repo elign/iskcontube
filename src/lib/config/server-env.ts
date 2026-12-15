@@ -9,12 +9,23 @@ const firebaseAdminEnvSchema = z.object({
 
 export type FirebaseAdminEnv = z.infer<typeof firebaseAdminEnvSchema>;
 
+function normalizePrivateKey(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  let cleaned = raw.trim();
+  if (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("'") && cleaned.endsWith("'"))
+  ) {
+    cleaned = cleaned.slice(1, -1);
+  }
+  return cleaned.replace(/\\n/g, "\n");
+}
+
 export function getFirebaseAdminEnv(): FirebaseAdminEnv | null {
-  const rawKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY;
   const parsed = firebaseAdminEnvSchema.safeParse({
-    projectId: process.env.FIREBASE_ADMIN_PROJECT_ID,
-    clientEmail: process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
-    privateKey: rawKey ? rawKey.replace(/\\n/g, "\n") : undefined,
+    projectId: process.env.FIREBASE_ADMIN_PROJECT_ID?.trim(),
+    clientEmail: process.env.FIREBASE_ADMIN_CLIENT_EMAIL?.trim(),
+    privateKey: normalizePrivateKey(process.env.FIREBASE_ADMIN_PRIVATE_KEY),
   });
 
   return parsed.success ? parsed.data : null;

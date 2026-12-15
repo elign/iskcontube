@@ -466,31 +466,35 @@ export async function getAdjacentPublicVideos(video: Video): Promise<{
     .where("moderationStatus", "==", "visible")
     .where("availabilityStatus", "==", "available");
 
-  const [prevSnap, nextSnap] = await Promise.all([
-    baseQuery
-      .orderBy("publishedAt", "asc")
-      .startAfter(currentSnap)
-      .limit(10)
-      .get(),
-    baseQuery
-      .orderBy("publishedAt", "desc")
-      .startAfter(currentSnap)
-      .limit(10)
-      .get(),
-  ]);
+  try {
+    const [prevSnap, nextSnap] = await Promise.all([
+      baseQuery
+        .orderBy("publishedAt", "asc")
+        .startAfter(currentSnap)
+        .limit(10)
+        .get(),
+      baseQuery
+        .orderBy("publishedAt", "desc")
+        .startAfter(currentSnap)
+        .limit(10)
+        .get(),
+    ]);
 
-  const targetIsShort = video.isShort;
-  const prevMatch = prevSnap.docs
-    .map(mapVideoDoc)
-    .find((v) => isVideoPubliclyEligible(v) && v.isShort === targetIsShort);
-  const nextMatch = nextSnap.docs
-    .map(mapVideoDoc)
-    .find((v) => isVideoPubliclyEligible(v) && v.isShort === targetIsShort);
+    const targetIsShort = video.isShort;
+    const prevMatch = prevSnap.docs
+      .map(mapVideoDoc)
+      .find((v) => isVideoPubliclyEligible(v) && v.isShort === targetIsShort);
+    const nextMatch = nextSnap.docs
+      .map(mapVideoDoc)
+      .find((v) => isVideoPubliclyEligible(v) && v.isShort === targetIsShort);
 
-  return {
-    previous: prevMatch ?? null,
-    next: nextMatch ?? null,
-  };
+    return {
+      previous: prevMatch ?? null,
+      next: nextMatch ?? null,
+    };
+  } catch {
+    return { previous: null, next: null };
+  }
 }
 
 export async function searchPublicVideos(

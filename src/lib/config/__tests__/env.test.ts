@@ -33,11 +33,11 @@ describe("environment helpers", () => {
     });
   });
 
-  it("normalizes escaped newlines in FIREBASE_ADMIN_PRIVATE_KEY", () => {
+  it("normalizes escaped newlines and strips surrounding quotes in FIREBASE_ADMIN_PRIVATE_KEY", () => {
     process.env.FIREBASE_ADMIN_PROJECT_ID = "test-project";
     process.env.FIREBASE_ADMIN_CLIENT_EMAIL =
       "firebase-adminsdk@test-project.iam.gserviceaccount.com";
-    process.env.FIREBASE_ADMIN_PRIVATE_KEY = "line1\\nline2";
+    process.env.FIREBASE_ADMIN_PRIVATE_KEY = '"line1\\nline2"';
 
     const adminEnv = getFirebaseAdminEnv();
     expect(adminEnv?.privateKey).toBe("line1\nline2");
