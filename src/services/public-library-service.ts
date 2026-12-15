@@ -7,6 +7,8 @@ import {
   getChannelById,
   listActiveChannels,
 } from "@/repositories/channels/channel-repository";
+import { listPublishedSeries } from "@/repositories/series/series-repository";
+import { getLibrarySettings } from "@/repositories/settings/settings-repository";
 import {
   getAdjacentPublicVideos,
   getPublicVideoById,
@@ -16,23 +18,35 @@ import {
 } from "@/repositories/videos/video-repository";
 import type { Category } from "@/types/category";
 import type { Channel } from "@/types/channel";
+import type { PublicSeries } from "@/types/series";
 import type { Video } from "@/types/video";
 
 export async function getHomepageData(): Promise<{
   latestVideos: Video[];
   categories: Category[];
   channels: Channel[];
+  featuredVideo: Video | null;
+  series: PublicSeries[];
 }> {
-  const [videosRes, categories, channels] = await Promise.all([
-    listPublicVideos({ limit: 12 }),
-    listActiveCategories(),
-    listActiveChannels(),
-  ]);
+  const [videosRes, categories, channels, settings, seriesList] =
+    await Promise.all([
+      listPublicVideos({ limit: 12 }),
+      listActiveCategories(),
+      listActiveChannels(),
+      getLibrarySettings(),
+      listPublishedSeries(),
+    ]);
+
+  const featuredVideo = settings.featuredVideoId
+    ? await getPublicVideoById(settings.featuredVideoId)
+    : null;
 
   return {
     latestVideos: videosRes.videos,
     categories,
     channels: channels.slice(0, 6),
+    featuredVideo,
+    series: seriesList.slice(0, 3),
   };
 }
 

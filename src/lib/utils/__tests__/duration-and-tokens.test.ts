@@ -30,6 +30,8 @@ describe("buildSearchTokens", () => {
     });
 
     expect(tokens).toContain("bhagavad");
+    expect(tokens).toContain("bhag");
+    expect(tokens).toContain("bhaga");
     expect(tokens).toContain("gita");
     expect(tokens).toContain("iskcon");
     expect(tokens).toContain("spirituality");

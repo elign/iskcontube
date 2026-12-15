@@ -7,6 +7,7 @@ import { signOut } from "firebase/auth";
 import {
   Bookmark,
   FolderTree,
+  Layers,
   LayoutDashboard,
   LogOut,
   PlaySquare,
@@ -28,6 +29,7 @@ const ADMIN_NAV = [
   { label: "Channels", href: "/admin/channels", icon: Tv },
   { label: "Videos", href: "/admin/videos", icon: Video },
   { label: "Categories", href: "/admin/categories", icon: FolderTree },
+  { label: "Series", href: "/admin/series", icon: Layers },
   { label: "Synchronization", href: "/admin/synchronization", icon: RefreshCw },
   { label: "Personal", href: "/admin/personal", icon: Bookmark },
   { label: "Settings", href: "/admin/settings", icon: Settings },

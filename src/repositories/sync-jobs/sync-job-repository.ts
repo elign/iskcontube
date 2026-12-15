@@ -177,6 +177,17 @@ export async function listSyncJobs(limit = 50): Promise<SyncJob[]> {
   return snap.docs.map(mapSyncJobDoc);
 }
 
+export async function listPausedHistoricalJobs(limit = 3): Promise<SyncJob[]> {
+  if (!isFirebaseAdminConfigured()) return [];
+  const snap = await getAdminDb()
+    .collection(SYNC_JOBS_COLLECTION)
+    .where("jobType", "==", "historical_import")
+    .where("status", "==", "paused")
+    .limit(limit)
+    .get();
+  return snap.docs.map(mapSyncJobDoc);
+}
+
 export async function createSyncLog(params: {
   jobId?: string;
   channelId?: string;

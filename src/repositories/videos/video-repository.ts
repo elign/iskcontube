@@ -70,7 +70,8 @@ export async function markVideosUnavailable(
 export async function upsertVideosBatch(
   channel: Channel,
   videos: YouTubeVideoDetail[],
-  categoryNames: string[] = []
+  categoryNames: string[] = [],
+  minDurationSeconds = 0
 ): Promise<UpsertBatchResult> {
   if (videos.length === 0) {
     return { importedCount: 0, updatedCount: 0 };
@@ -119,6 +120,12 @@ export async function upsertVideosBatch(
       categoryNames,
     });
 
+    const isShortFiltered =
+      isNew &&
+      minDurationSeconds > 0 &&
+      video.durationSeconds !== undefined &&
+      video.durationSeconds < minDurationSeconds;
+
     const basePayload = {
       youtubeVideoId: video.youtubeVideoId,
       channelId: channel.youtubeChannelId,
@@ -135,8 +142,8 @@ export async function upsertVideosBatch(
         ? { durationSeconds: video.durationSeconds }
         : {}),
       embeddable: video.embeddable,
-      // Preserve manual moderation status on existing videos
-      moderationStatus: existingModeration ?? "visible",
+      // Preserve manual moderation status on existing videos; auto-hide Shorts if configured
+      moderationStatus: existingModeration ?? (isShortFiltered ? "hidden" : "visible"),
       availabilityStatus: video.availabilityStatus,
       searchTokens,
       lastCheckedAt: FieldValue.serverTimestamp(),

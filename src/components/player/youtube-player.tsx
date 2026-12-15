@@ -3,6 +3,7 @@
 import * as React from "react";
 import { AlertCircle, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { recordLocalWatchItem } from "@/components/videos/continue-watching-strip";
 
 interface YTPlayerInstance {
   destroy: () => void;
@@ -33,7 +34,10 @@ declare global {
 interface YouTubePlayerProps {
   videoId: string;
   title: string;
+  channelName: string;
+  thumbnailUrl?: string;
   embeddable: boolean;
+  startSeconds?: number;
 }
 
 function getYouTubeErrorMessage(errorCode: number): string {
@@ -86,7 +90,10 @@ function loadYouTubeIFrameApi(): Promise<void> {
 export function YouTubePlayer({
   videoId,
   title,
+  channelName,
+  thumbnailUrl,
   embeddable,
+  startSeconds,
 }: YouTubePlayerProps) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const playerRef = React.useRef<YTPlayerInstance | null>(null);
@@ -95,6 +102,15 @@ export function YouTubePlayer({
       ? null
       : "The video owner has disabled embedded playback on external websites."
   );
+
+  React.useEffect(() => {
+    recordLocalWatchItem({
+      youtubeVideoId: videoId,
+      title,
+      channelName,
+      thumbnailUrl,
+    });
+  }, [videoId, title, channelName, thumbnailUrl]);
 
   React.useEffect(() => {
     if (!embeddable) return;
@@ -119,6 +135,7 @@ export function YouTubePlayer({
           controls: 1,
           enablejsapi: 1,
           origin: window.location.origin,
+          ...(startSeconds && startSeconds > 0 ? { start: startSeconds } : {}),
         },
         events: {
           onError: (event) => {
@@ -141,7 +158,7 @@ export function YouTubePlayer({
         playerRef.current = null;
       }
     };
-  }, [videoId, embeddable]);
+  }, [videoId, embeddable, startSeconds]);
 
   if (playerError) {
     return (

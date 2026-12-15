@@ -1,3 +1,4 @@
+import { LibrarySettingsForm } from "@/components/admin/library-settings-form";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -17,6 +18,7 @@ import {
   isFirebaseAdminConfigured,
 } from "@/lib/firebase/admin";
 import { getPacificDateKey } from "@/lib/youtube/quota";
+import { getLibrarySettings } from "@/repositories/settings/settings-repository";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +30,7 @@ export default async function AdminSettingsPage() {
   const allowlist = getAdminAllowlist();
   const allowlistConfigured =
     allowlist.uids.size > 0 || allowlist.emails.size > 0;
+  const librarySettings = await getLibrarySettings();
 
   let quota = {
     date: getPacificDateKey(),
@@ -75,6 +78,8 @@ export default async function AdminSettingsPage() {
           Environment readiness and daily YouTube API quota consumption.
         </p>
       </div>
+
+      <LibrarySettingsForm initialSettings={librarySettings} />
 
       <Card>
         <CardHeader>

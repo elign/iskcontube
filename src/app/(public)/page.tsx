@@ -1,16 +1,18 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Sparkles, Tv } from "lucide-react";
+import { ArrowRight, Layers, Play, Sparkles, Tv } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { ContinueWatchingStrip } from "@/components/videos/continue-watching-strip";
 import { VideoGrid } from "@/components/videos/video-grid";
+import { formatDuration } from "@/lib/utils/duration";
 import { getHomepageData } from "@/services/public-library-service";
 
 export const revalidate = 60;
 
 export default async function HomePage() {
-  const { latestVideos, categories, channels } = await getHomepageData();
+  const { latestVideos, categories, channels, featuredVideo, series } =
+    await getHomepageData();
 
   return (
     <div className="space-y-10">
@@ -46,9 +48,51 @@ export default async function HomePage() {
         )}
       </section>
 
+      {featuredVideo && (
+        <section className="space-y-3">
+          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.06em] text-primary">
+            <span>01 &middot; Featured Selection</span>
+          </div>
+          <Link
+            href={`/watch/${featuredVideo.youtubeVideoId}`}
+            className="riso-card riso-card-interactive grid gap-5 p-4 sm:grid-cols-[280px_1fr] sm:items-center"
+          >
+            <div className="relative aspect-video w-full overflow-hidden rounded-[2px] border-2 border-primary bg-muted">
+              {featuredVideo.thumbnailUrl && (
+                <Image
+                  src={featuredVideo.thumbnailUrl}
+                  alt={featuredVideo.title}
+                  fill
+                  className="object-cover"
+                />
+              )}
+              <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-[2px] bg-primary px-2 py-0.5 font-mono text-[11px] text-primary-foreground">
+                <Play className="h-3 w-3" />
+                {formatDuration(featuredVideo.durationSeconds) ?? "Watch"}
+              </span>
+            </div>
+            <div className="space-y-2">
+              <p className="font-mono text-xs uppercase tracking-[0.06em] text-muted-foreground">
+                {featuredVideo.channelName}
+              </p>
+              <h2 className="font-heading text-2xl font-extrabold leading-tight">
+                {featuredVideo.title}
+              </h2>
+              {featuredVideo.description && (
+                <p className="line-clamp-2 text-sm text-muted-foreground">
+                  {featuredVideo.description}
+                </p>
+              )}
+            </div>
+          </Link>
+        </section>
+      )}
+
+      <ContinueWatchingStrip />
+
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold tracking-tight">
+        <div className="flex items-center justify-between border-b-2 border-primary pb-2">
+          <h2 className="font-heading text-2xl font-extrabold tracking-tight">
             Latest Videos
           </h2>
           <Button
@@ -68,9 +112,54 @@ export default async function HomePage() {
         />
       </section>
 
+      {series.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between border-b-2 border-primary pb-2">
+            <h2 className="font-heading text-2xl font-extrabold tracking-tight">
+              Curated Series
+            </h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              nativeButton={false}
+              render={<Link href="/series" />}
+            >
+              All series
+              <ArrowRight className="ml-1.5 h-4 w-4" />
+            </Button>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {series.map((s) => (
+              <Link key={s.id} href={`/series/${s.slug}`}>
+                <div className="riso-card riso-card-interactive h-full p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-primary">
+                      <Layers className="h-3.5 w-3.5" />
+                      Series
+                    </span>
+                    <Badge variant="secondary" className="font-mono text-[10px]">
+                      {s.videoIds.length} videos
+                    </Badge>
+                  </div>
+                  <h3 className="font-heading text-lg font-bold leading-snug">
+                    {s.title}
+                  </h3>
+                  {s.description && (
+                    <p className="text-xs text-muted-foreground line-clamp-2">
+                      {s.description}
+                    </p>
+                  )}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold tracking-tight">
+        <div className="flex items-center justify-between border-b-2 border-primary pb-2">
+          <h2 className="font-heading text-2xl font-extrabold tracking-tight">
             Approved Channels
           </h2>
           <Button
@@ -85,7 +174,7 @@ export default async function HomePage() {
         </div>
 
         {channels.length === 0 ? (
-          <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
+          <div className="riso-card py-10 text-center text-sm text-muted-foreground">
             No approved channels yet.
           </div>
         ) : (
@@ -95,31 +184,29 @@ export default async function HomePage() {
                 key={channel.youtubeChannelId}
                 href={`/channels/${channel.youtubeChannelId}`}
               >
-                <Card className="h-full hover:border-primary/50 transition-colors">
-                  <CardHeader className="flex flex-row items-center gap-3 space-y-0">
-                    {channel.thumbnailUrl ? (
-                      <Image
-                        src={channel.thumbnailUrl}
-                        alt={channel.name}
-                        width={44}
-                        height={44}
-                        className="h-11 w-11 rounded-full object-cover border shrink-0"
-                      />
-                    ) : (
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted border">
-                        <Tv className="h-5 w-5 text-muted-foreground" />
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <CardTitle className="truncate text-base">
-                        {channel.name}
-                      </CardTitle>
-                      <p className="text-xs text-muted-foreground">
-                        {channel.videoCountIndexed} videos
-                      </p>
+                <div className="riso-card riso-card-interactive flex h-full items-center gap-3 p-4">
+                  {channel.thumbnailUrl ? (
+                    <Image
+                      src={channel.thumbnailUrl}
+                      alt={channel.name}
+                      width={44}
+                      height={44}
+                      className="h-11 w-11 shrink-0 rounded-full border-2 border-primary object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-muted">
+                      <Tv className="h-5 w-5 text-muted-foreground" />
                     </div>
-                  </CardHeader>
-                </Card>
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate font-heading text-base font-semibold">
+                      {channel.name}
+                    </p>
+                    <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+                      {channel.videoCountIndexed} videos
+                    </p>
+                  </div>
+                </div>
               </Link>
             ))}
           </div>

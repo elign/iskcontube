@@ -66,11 +66,23 @@ rules_version = '2';
 //   - createdAt: timestamp (required, immutable)
 //   - updatedAt: timestamp (required)
 //
+// Collection: publicSeries/{seriesId} (PUBLIC READ when isPublished == true)
+// Fields:
+//   - title: string (required)
+//   - slug: string (required, immutable)
+//   - description: string (optional)
+//   - videoIds: list<string> (required)
+//   - isPublished: bool (required)
+//   - order: number (required)
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//
 // Collection: syncJobs/{jobId} (PRIVATE - server-only)
 // Collection: syncLogs/{logId} (PRIVATE - server-only)
 // Collection: quotaUsage/{yyyy-mm-dd} (PRIVATE - server-only)
 // Collection: playlists/{playlistId} (PRIVATE - server-only)
 // Collection: userPreferences/{uid} (PRIVATE - server-only)
+// Collection: appSettings/{docId} (PRIVATE - server-only)
 //
 // ===============================================================
 
@@ -98,6 +110,11 @@ service cloud.firestore {
       return resource.data.isActive == true;
     }
 
+    // Public visibility check for curated series
+    function isPublicSeries() {
+      return resource.data.isPublished == true;
+    }
+
     // ===============================================================
     // Public Read-Only Collections (Server-Only Writes)
     // ===============================================================
@@ -114,6 +131,11 @@ service cloud.firestore {
 
     match /categories/{categoryId} {
       allow read: if isPublicCategory();
+      allow write: if false;
+    }
+
+    match /publicSeries/{seriesId} {
+      allow read: if isPublicSeries();
       allow write: if false;
     }
 
@@ -142,6 +164,10 @@ service cloud.firestore {
     }
 
     match /userPreferences/{uid} {
+      allow read, write: if false;
+    }
+
+    match /appSettings/{docId} {
       allow read, write: if false;
     }
 

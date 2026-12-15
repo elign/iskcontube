@@ -1,0 +1,17 @@
+name: Scheduled Video Sync
+
+on:
+  schedule:
+    # Runs every 6 hours (free tier)
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger IskconTube Sync
+        run: |
+          curl --fail --silent --show-error -X POST \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "${{ secrets.APP_URL }}/api/sync/cron"

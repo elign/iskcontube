@@ -17,12 +17,26 @@ export default function PublicLayout({
           <p className="font-mono uppercase tracking-[0.06em]">
             IskconTube &mdash; Curated Spiritual Video Library
           </p>
-          <Link
-            href="/admin/login"
-            className="font-mono uppercase tracking-[0.06em] hover:text-foreground transition-colors"
-          >
-            Admin
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/series"
+              className="font-mono uppercase tracking-[0.06em] hover:text-foreground transition-colors"
+            >
+              Series
+            </Link>
+            <a
+              href="/feed.xml"
+              className="font-mono uppercase tracking-[0.06em] hover:text-foreground transition-colors"
+            >
+              RSS
+            </a>
+            <Link
+              href="/admin/login"
+              className="font-mono uppercase tracking-[0.06em] hover:text-foreground transition-colors"
+            >
+              Admin
+            </Link>
+          </div>
         </div>
       </footer>
     </div>

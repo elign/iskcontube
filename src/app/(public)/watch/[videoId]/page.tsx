@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ExternalLink, Tv, VideoOff } from "lucide-react";
 import { AdminWatchActions } from "@/components/player/admin-watch-actions";
+import { ShareVideoButton } from "@/components/player/share-video-button";
 import { YouTubePlayer } from "@/components/player/youtube-player";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -19,6 +20,7 @@ export const dynamic = "force-dynamic";
 
 interface WatchPageProps {
   params: Promise<{ videoId: string }>;
+  searchParams: Promise<{ t?: string }>;
 }
 
 export async function generateMetadata({
@@ -29,14 +31,31 @@ export async function generateMetadata({
   if (!data) {
     return { title: "Video Unavailable" };
   }
+  const description = data.video.description.slice(0, 160);
   return {
     title: data.video.title,
-    description: data.video.description.slice(0, 160),
+    description,
+    openGraph: {
+      title: data.video.title,
+      description,
+      type: "video.other",
+      ...(data.video.thumbnailUrl
+        ? { images: [{ url: data.video.thumbnailUrl }] }
+        : {}),
+    },
   };
 }
 
-export default async function WatchPage({ params }: WatchPageProps) {
+export default async function WatchPage({
+  params,
+  searchParams,
+}: WatchPageProps) {
   const { videoId } = await params;
+  const { t } = await searchParams;
+  const parsedStart = t ? Number.parseInt(t, 10) : 0;
+  const startSeconds =
+    Number.isFinite(parsedStart) && parsedStart > 0 ? parsedStart : undefined;
+
   const data = await getPublicWatchData(videoId);
 
   if (!data) {
@@ -78,7 +97,10 @@ export default async function WatchPage({ params }: WatchPageProps) {
         <YouTubePlayer
           videoId={video.youtubeVideoId}
           title={video.title}
+          channelName={video.channelName}
+          thumbnailUrl={video.thumbnailUrl}
           embeddable={video.embeddable}
+          startSeconds={startSeconds}
         />
 
         <div className="space-y-3">
@@ -141,6 +163,7 @@ export default async function WatchPage({ params }: WatchPageProps) {
                   <ArrowRight className="ml-1.5 h-4 w-4" />
                 </Button>
               )}
+              <ShareVideoButton videoId={video.youtubeVideoId} />
               <Button
                 variant="ghost"
                 size="sm"
@@ -183,6 +206,7 @@ export default async function WatchPage({ params }: WatchPageProps) {
               <h2 className="text-lg font-semibold tracking-tight">
                 More from {video.channelName}
               </h2>
+              <ShareVideoButton videoId={video.youtubeVideoId} />
               <Button
                 variant="ghost"
                 size="sm"

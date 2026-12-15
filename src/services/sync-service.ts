@@ -9,10 +9,12 @@ import {
   listActiveChannels,
   setChannelImportState,
 } from "@/repositories/channels/channel-repository";
+import { getLibrarySettings } from "@/repositories/settings/settings-repository";
 import {
   createSyncJob,
   createSyncLog,
   getResumableJobForChannel,
+  listPausedHistoricalJobs,
   updateSyncJob,
 } from "@/repositories/sync-jobs/sync-job-repository";
 import {
@@ -21,6 +23,7 @@ import {
   markVideosUnavailable,
   upsertVideosBatch,
 } from "@/repositories/videos/video-repository";
+import { runHistoricalImportStep } from "@/services/import-service";
 import type { Channel } from "@/types/channel";
 import type { SyncJob } from "@/types/sync";
 
@@ -69,6 +72,7 @@ export async function syncChannelIncremental(params: {
     });
   }
 
+  const settings = await getLibrarySettings();
   let pageToken = job.nextPageToken;
   let pagesProcessedInRun = 0;
   let videosAdded = 0;
@@ -107,7 +111,12 @@ export async function syncChannelIncremental(params: {
         );
       }
 
-      const upsertResult = await upsertVideosBatch(channel, details);
+      const upsertResult = await upsertVideosBatch(
+        channel,
+        details,
+        [],
+        settings.minDurationSeconds
+      );
       videosAdded += upsertResult.importedCount;
       videosUpdated += upsertResult.updatedCount;
       pagesProcessedInRun += 1;
@@ -263,6 +272,32 @@ export async function syncAllActiveChannels(params: {
     if (result.pausedForQuota) {
       pausedForQuota = true;
       break;
+    }
+  }
+
+  // Auto-resume quota-paused historical imports on cron runs
+  if (
+    trigger === "cron" &&
+    !pausedForQuota &&
+    Date.now() - startedAt < timeBudgetMs
+  ) {
+    const pausedJobs =
+      typeof listPausedHistoricalJobs === "function"
+        ? await listPausedHistoricalJobs(2)
+        : [];
+    for (const pausedJob of pausedJobs) {
+      if (Date.now() - startedAt >= timeBudgetMs) break;
+      const step = await runHistoricalImportStep({
+        channelId: pausedJob.channelId,
+        jobId: pausedJob.id,
+        maxPagesPerStep: 4,
+        timeBudgetMs: Math.max(5_000, timeBudgetMs - (Date.now() - startedAt)),
+      });
+      videosAdded += step.job.videosImported;
+      if (step.pausedForQuota) {
+        pausedForQuota = true;
+        break;
+      }
     }
   }
 

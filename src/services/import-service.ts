@@ -8,6 +8,7 @@ import {
   getChannelById,
   setChannelImportState,
 } from "@/repositories/channels/channel-repository";
+import { getLibrarySettings } from "@/repositories/settings/settings-repository";
 import {
   createSyncJob,
   createSyncLog,
@@ -69,6 +70,7 @@ export async function runHistoricalImportStep(params: {
     importStatus: "importing",
   });
 
+  const settings = await getLibrarySettings();
   const startedAtMs = Date.now();
   let pageToken = job.nextPageToken;
   let pagesInThisStep = 0;
@@ -95,7 +97,12 @@ export async function runHistoricalImportStep(params: {
         const details = await fetchVideoDetailsBatch(page.videoIds);
         stepQuotaUsed += Math.ceil(page.videoIds.length / 50);
 
-        const upsertResult = await upsertVideosBatch(channel, details);
+        const upsertResult = await upsertVideosBatch(
+          channel,
+          details,
+          [],
+          settings.minDurationSeconds
+        );
         batchImported = upsertResult.importedCount;
         batchUpdated = upsertResult.updatedCount;
         stepImported += batchImported;
