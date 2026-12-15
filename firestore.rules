@@ -1,0 +1,156 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (from DATABASE_SCHEMA.md)
+// ===============================================================
+//
+// All mutations (create, update, delete) and private reads are executed
+// exclusively on the server via Next.js Route Handlers / Server Components
+// using `firebase-admin` (which bypasses Security Rules).
+// Client SDK writes are unconditionally denied across the entire database.
+//
+// Collection: admins/{uid} (PRIVATE - server-only)
+// Fields:
+//   - uid: string (required, immutable)
+//   - email: string (required)
+//   - displayName: string (optional)
+//   - role: string (required, "admin")
+//   - createdAt: timestamp (required, immutable)
+//
+// Collection: channels/{youtubeChannelId} (PUBLIC READ when isActive == true)
+// Fields:
+//   - youtubeChannelId: string (required, immutable)
+//   - name: string (required)
+//   - description: string (required)
+//   - thumbnailUrl: string (optional)
+//   - channelUrl: string (required)
+//   - uploadsPlaylistId: string (required)
+//   - categoryIds: list<string> (required)
+//   - isActive: bool (required)
+//   - importStatus: string (required, enum)
+//   - videoCountIndexed: number (required)
+//   - lastSyncedAt: timestamp (optional)
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//
+// Collection: videos/{youtubeVideoId} (PUBLIC READ when visible & available & channelActive)
+// Fields:
+//   - youtubeVideoId: string (required, immutable)
+//   - channelId: string (required, immutable)
+//   - channelName: string (required)
+//   - channelActive: bool (required)
+//   - categoryIds: list<string> (required)
+//   - title: string (required)
+//   - titleLower: string (required)
+//   - description: string (required)
+//   - thumbnailUrl: string (optional)
+//   - publishedAt: timestamp (required)
+//   - duration: string (optional)
+//   - durationSeconds: number (optional)
+//   - embeddable: bool (required)
+//   - moderationStatus: string (required, "visible" | "hidden")
+//   - availabilityStatus: string (required, "available" | "unavailable" | "private" | "deleted")
+//   - searchTokens: list<string> (required)
+//   - lastCheckedAt: timestamp (optional)
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//
+// Collection: categories/{categoryId} (PUBLIC READ when isActive == true)
+// Fields:
+//   - id: string (required, immutable)
+//   - name: string (required)
+//   - slug: string (required)
+//   - description: string (optional)
+//   - order: number (required)
+//   - isActive: bool (required)
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//
+// Collection: syncJobs/{jobId} (PRIVATE - server-only)
+// Collection: syncLogs/{logId} (PRIVATE - server-only)
+// Collection: quotaUsage/{yyyy-mm-dd} (PRIVATE - server-only)
+// Collection: playlists/{playlistId} (PRIVATE - server-only)
+// Collection: userPreferences/{uid} (PRIVATE - server-only)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Public visibility check for channels
+    function isPublicChannel() {
+      return resource.data.isActive == true;
+    }
+
+    // Public visibility check for videos
+    function isPublicVideo() {
+      return resource.data.channelActive == true
+        && resource.data.moderationStatus == "visible"
+        && resource.data.availabilityStatus == "available";
+    }
+
+    // Public visibility check for categories
+    function isPublicCategory() {
+      return resource.data.isActive == true;
+    }
+
+    // ===============================================================
+    // Public Read-Only Collections (Server-Only Writes)
+    // ===============================================================
+
+    match /channels/{youtubeChannelId} {
+      allow read: if isPublicChannel();
+      allow write: if false;
+    }
+
+    match /videos/{youtubeVideoId} {
+      allow read: if isPublicVideo();
+      allow write: if false;
+    }
+
+    match /categories/{categoryId} {
+      allow read: if isPublicCategory();
+      allow write: if false;
+    }
+
+    // ===============================================================
+    // Private Server-Only Collections (Zero Client Access)
+    // ===============================================================
+
+    match /admins/{uid} {
+      allow read, write: if false;
+    }
+
+    match /syncJobs/{jobId} {
+      allow read, write: if false;
+    }
+
+    match /syncLogs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /quotaUsage/{dateId} {
+      allow read, write: if false;
+    }
+
+    match /playlists/{playlistId} {
+      allow read, write: if false;
+    }
+
+    match /userPreferences/{uid} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Default Deny Catch-All
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
